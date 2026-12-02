@@ -1,0 +1,23 @@
+{
+  "name": "dirty-data-savior-frontend",
+  "private": true,
+  "version": "0.4.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "axios": "^1.6.8",
+    "echarts": "^5.5.0",
+    "marked": "^12.0.1",
+    "vue": "^3.4.21"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@vitejs/plugin-vue": "^5.0.4",
+    "tailwindcss": "^4.0.0",
+    "vite": "^5.2.0"
+  }
+}
