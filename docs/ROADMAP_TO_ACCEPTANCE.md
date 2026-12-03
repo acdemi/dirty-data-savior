@@ -555,7 +555,7 @@ flowchart LR
 | ID | 状态 | 分支 | 合并提交 | 负责人 | 备注 |
 |---|---|---|---|---|---|
 | T0 | ✅ 已合并 | test/T0-baseline | d084a64 | 执行 Agent T0 | 2 个冒烟用例通过；前端构建通过；真实 tmp 文件数保持 89 |
-| T1 | ⬜ 待开始 | | | | |
+| T1 | ✅ 已合并 | test/T1-profiler-cleaner | 2e83c14 | 执行 Agent T1 | 52 passed、4 xfailed；profiler 94%、cleaner 95%；4 个缺陷待 T3 修复 |
 | T2 | ⬜ 待开始 | | | | |
 | T3 | ⬜ 待开始 | | | | |
 | T4 | ⬜ 待开始 | | | | |
