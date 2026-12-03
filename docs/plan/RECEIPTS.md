@@ -384,3 +384,57 @@
 - 遗留问题：
   - GitHub Actions 远程运行状态待推送授权后补验。
   - A11 是总体结论为 CONDITIONAL PASS 的唯一验收项原因；其余硬性检查均已通过。
+
+## v0.5.1
+
+### 回执：R4 切换 Sheet 的状态重置（门禁 Q5）
+
+- 分支：`fix/R4-sheet-reset`
+- 变更文件：
+  - `frontend/src/App.vue`
+  - `frontend/src/components/stats/AnalysisPanel.vue`
+  - `frontend/src/components/stats/RegressionPanel.vue`
+  - `frontend/src/components/stats/DifferencePanel.vue`
+  - `frontend/src/components/stats/CorrelationPanel.vue`
+  - `frontend/src/components/stats/PcaPanel.vue`
+  - `frontend/src/components/stats/__tests__/datasetReset.spec.js`
+  - `frontend/package.json`
+  - `frontend/package-lock.json`
+  - `docs/images/v0.5.1/R4-sheet1-analysis.png`
+  - `docs/images/v0.5.1/R4-sheet2-reset.png`
+  - `docs/images/v0.5.1/R4-sheet2-analysis.png`
+  - `docs/plan/RECEIPTS.md`
+- 实现结果：
+  - `App.vue` 新增 `datasetKey = fileId#activeSheet#cleanVersion`，Excel 切换
+    Sheet 时即使 `file_id` 复用，数据集身份也会改变。
+  - `AnalysisPanel` 收到 `datasetKey` 变化后清空分组列、已选分组、搜索词和四种
+    统计结果，并向父级发出四项均为 `null` 的 `stats-updated`，徽章和
+    `stats_summary` 同步失效。
+  - 四个统计子面板收到同一变化后清空本地结果、错误、加载状态和指标选择，并
+    通知父级清除对应结果。
+  - 子面板请求携带发起时的 `datasetKey`；切换 Sheet 后才返回的旧响应会被丢弃，
+    不再把旧表结果写回新表。
+  - 后端和 `/api/switch-sheet` 契约未修改。
+- 验收命令与结果：
+  - `cd frontend; npm test -- --run src/components/stats/__tests__/datasetReset.spec.js`
+    → 通过，`5 passed`。覆盖父级分组/结果/徽章清零、四个子面板清空本地选择并
+    发出 `null`，以及新表重新选组后可再次发布结果。
+  - `cd frontend; $env:TEMP="$PWD\.tmp"; $env:TMP=$env:TEMP; npm run verify`
+    → 通过；10 个 SFC、21 个 Vitest 用例、639 个模块生产构建和产物门禁全部通过。
+  - 本机 esbuild 在默认 Windows 临时目录曾因 `Access is denied` 无法删除临时文件；
+    改用工作区内临时目录后完整门禁通过，不是代码构建失败。
+- 多 Sheet 手工冒烟：
+  - 现场生成 `Field trial` / `Lab confirmation` 两 Sheet 的 xlsx。
+  - `Field trial` 使用 `site` 分组和 `yield` 指标运行差异分析；
+    `/api/upload` 与 `/api/stats/difference` 均为 200。
+  - 切换至 `Lab confirmation` 后，`/api/switch-sheet` 为 200；分组列显示
+    “未选择”，组别 `0/0`，旧“已运行”徽章和整体差异结果均消失。
+  - 重新选择 `treatment` 分组和 `yield` 指标后，第二次
+    `/api/stats/difference` 为 200，未出现 400。
+  - 证据：
+    - `docs/images/v0.5.1/R4-sheet1-analysis.png`
+    - `docs/images/v0.5.1/R4-sheet2-reset.png`
+    - `docs/images/v0.5.1/R4-sheet2-analysis.png`
+- 遗留问题：
+  - 前端主 JS chunk 仍有现存的大包体警告，不影响本轮 Q5 门禁。
+  - 按约束未推送远程；R4 完成后等待独立验收。

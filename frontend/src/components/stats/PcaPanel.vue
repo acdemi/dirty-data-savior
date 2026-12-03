@@ -113,6 +113,7 @@ const props = defineProps({
   groupCol: { type: String, default: '' },
   groups: { type: Array, default: () => [] },
   metricColumns: { type: Array, default: () => [] },
+  datasetKey: { type: String, default: '' },
   isActive: { type: Boolean, default: false },
 })
 
@@ -266,6 +267,7 @@ async function runAnalysis() {
     return
   }
   loading.value = true
+  const requestDatasetKey = props.datasetKey
   try {
     const res = await runPcaAnalysis({
       file_id: props.fileId,
@@ -273,12 +275,14 @@ async function runAnalysis() {
       selected_groups: props.groups,
       metrics: [...selectedMetrics.value],
     })
+    if (requestDatasetKey !== props.datasetKey) return
     result.value = res
     emit('result', res)
   } catch (err) {
+    if (requestDatasetKey !== props.datasetKey) return
     errorMsg.value = err.message || 'PCA 分析失败，请稍后重试'
   } finally {
-    loading.value = false
+    if (requestDatasetKey === props.datasetKey) loading.value = false
   }
 }
 
@@ -289,6 +293,18 @@ watch(
     errorMsg.value = ''
   },
   { deep: true }
+)
+
+watch(
+  () => props.datasetKey,
+  () => {
+    selectedMetrics.value = []
+    metricSearch.value = ''
+    result.value = null
+    errorMsg.value = ''
+    loading.value = false
+    emit('result', null)
+  }
 )
 
 watch(() => props.metricColumns, (cols) => {
