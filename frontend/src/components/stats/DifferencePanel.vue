@@ -209,6 +209,7 @@ import { runDifferenceAnalysis } from '../../api/client.js'
 import StatsTable from './StatsTable.vue'
 import StatsChartCard from './StatsChartCard.vue'
 import { fmtNum, fmtP, fmtPercent, pValueClass, significanceText, sigClass, sigText } from './shared/statsFormat.js'
+import { firstEmptyValue, suggestPanelPreset } from './shared/autoPreset.js'
 
 const props = defineProps({
   fileId: { type: String, required: true },
@@ -557,10 +558,19 @@ watch(
 
 watch(() => props.groups, (list) => {
   if (controlGroup.value && !list.includes(controlGroup.value)) controlGroup.value = ''
+  const preset = suggestPanelPreset('difference', props.columnsInfo, props.groupCol, list)
+  controlGroup.value = firstEmptyValue(controlGroup.value, preset.controlGroup)
 })
 
 watch(() => props.metricColumns, (cols) => {
   if (metric.value && !cols.includes(metric.value)) metric.value = ''
+  const preset = suggestPanelPreset(
+    'difference',
+    props.columnsInfo || cols.map((name) => ({ name, suggested_role: 'numeric' })),
+    props.groupCol,
+    props.groups,
+  )
+  metric.value = firstEmptyValue(metric.value, preset.metric)
 })
 
 defineExpose({})
