@@ -189,20 +189,12 @@ def test_infer_column_role_recognizes_unnamed_and_replicate_sequences() -> None:
     assert profiler.infer_column_role("时间", native_datetime, False, 3) == "datetime"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-T1-01: 整数编码的分组列在关键词判断前进入 numeric 分支",
-)
 def test_infer_column_role_keeps_integer_group_column_as_group() -> None:
     series = pd.Series([1, 1, 2, 2, 3, 3], dtype="int64")
 
     assert profiler.infer_column_role("分组", series, False, 6) == "group"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-T1-02: 循环整数实验因子被启发式规则误判为 replicate_id",
-)
 def test_infer_column_role_does_not_drop_repeated_integer_factor() -> None:
     series = pd.Series([1, 2, 3, 1, 2, 3, 1, 2, 3], dtype="int64")
 
@@ -352,10 +344,6 @@ async def test_save_and_profile_file_reads_upload(
     assert response.rows == 2
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-T1-03: CSV 前言行与分号分隔符未被探测，脏 CSV 无法稳定解析",
-)
 def test_read_csv_with_preamble_and_semicolon_delimiter() -> None:
     raw = (
         "项目：温室监测\n"
@@ -371,10 +359,6 @@ def test_read_csv_with_preamble_and_semicolon_delimiter() -> None:
     assert frame.columns.tolist() == ["区域", "温度", "湿度"]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-T1-04: Excel 合并标题被当成列名，真正的表头沉入数据行",
-)
 def test_excel_merged_title_is_not_treated_as_header() -> None:
     workbook = openpyxl.Workbook()
     sheet = workbook.active

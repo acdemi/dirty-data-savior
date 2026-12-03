@@ -219,10 +219,6 @@ def test_shapiro_large_sample_is_truncated_without_error(
     assert result["assumptions"]["normality"]["tests"][1]["p_value"] is not None
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-T2-01: 每组 n=1 时 df_within=0，eta_squared 被错误计算为 1.0",
-)
 def test_single_observation_each_group_has_no_eta_squared(
     register_df: Callable[[pd.DataFrame], str],
 ) -> None:

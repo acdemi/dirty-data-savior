@@ -60,6 +60,58 @@ def detect_csv_encoding(raw_bytes: bytes) -> str:
     return encoding
 
 
+def _read_csv_with_recovery(raw_bytes: bytes, encoding: str) -> pd.DataFrame:
+    """
+    恢复带前言/多行标题的 CSV：依次尝试常见分隔符和最多 20 行前言。
+
+    使用列数、有效表头数量和数据行数进行评分，避免把只有一列的前言误认为表头；
+    同分时保留 skiprows 更小的候选，等价于优先采用标准首行表头。
+    """
+    text = raw_bytes.decode(encoding)
+    line_count = len(text.splitlines())
+    max_skip = min(20, max(line_count - 1, 0))
+    best_df: Optional[pd.DataFrame] = None
+    best_score: Optional[Tuple[int, int, int, int]] = None
+    last_error: Optional[Exception] = None
+    delimiters: List[str] = [",", ";", "\t", "|"]
+
+    for skiprows in range(max_skip + 1):
+        for delimiter in delimiters:
+            try:
+                candidate = pd.read_csv(
+                    io.StringIO(text),
+                    sep=delimiter,
+                    skiprows=skiprows,
+                )
+            except Exception as exc:
+                last_error = exc
+                continue
+
+            if candidate.shape[1] == 0:
+                continue
+            headers = [str(col).strip() for col in candidate.columns]
+            named_headers = sum(
+                1
+                for header in headers
+                if header
+                and header.lower() not in {"nan", "none"}
+                and not re.match(r"^unnamed:\s*\d+", header, flags=re.IGNORECASE)
+            )
+            score = (
+                int(candidate.shape[1]),
+                named_headers,
+                int(candidate.shape[0]),
+                -skiprows,
+            )
+            if best_score is None or score > best_score:
+                best_df = candidate
+                best_score = score
+
+    if best_df is None:
+        raise ValueError(str(last_error or "CSV 无有效表格结构"))
+    return best_df
+
+
 def _is_empty_cell(val: object) -> bool:
     if val is None:
         return True
@@ -218,8 +270,27 @@ def _read_excel_with_openpyxl(
     if not all_rows:
         return pd.DataFrame(), [], sheet_names, target_sheet
 
-    header_row = all_rows[0]
-    data_rows = all_rows[1:]
+    # 合并标题展开后会在同一行重复相同的标题文本。选择前 20 行中首个
+    # “至少两个非空且互不重复单元格”的行作为真实表头，避免把标题当列名。
+    header_index = 0
+    for index, row in enumerate(all_rows[:20]):
+        values = [
+            str(value).strip()
+            for value in row
+            if not _is_empty_cell(value)
+        ]
+        if len(values) >= 2 and len(set(values)) == len(values):
+            header_index = index
+            break
+    else:
+        if len(all_rows) > 1:
+            for index, row in enumerate(all_rows[:20]):
+                if any(not _is_empty_cell(value) for value in row):
+                    header_index = index
+                    break
+
+    header_row = all_rows[header_index]
+    data_rows = all_rows[header_index + 1 :]
 
     df = pd.DataFrame(data_rows, columns=header_row)
     cleaned_df, was_unnamed = _clean_dataframe_structure(df)
@@ -249,7 +320,7 @@ def read_dataframe_with_meta(
         last_err = None
         for enc in ordered_candidates:
             try:
-                df = pd.read_csv(io.BytesIO(raw_bytes), encoding=enc)
+                df = _read_csv_with_recovery(raw_bytes, enc)
                 df, was_unnamed = _clean_dataframe_structure(df)
                 display_enc = "GBK / GB18030" if enc == "gb18030" else enc.upper()
                 return df, display_enc, was_unnamed, [], None
@@ -276,7 +347,7 @@ def infer_column_role(
     """
     智能推断列的推荐角色 suggested_role（关键词 + 数据特征双重匹配）：
     1. 表头包含 分组/组别/处理/group/treatment（不区分大小写）且为文本/分类列 -> 优先设为 group
-    2. 表头包含 重复/编号/rep/id 或数值呈 1~N 规律循环 -> 设为 replicate_id
+    2. 未命名列或表头包含 重复/编号/rep/id，且数值呈 1~N 循环 -> replicate_id
     3. 原生时间列或文本时间解析成功率 > 80% -> datetime
     4. 文本/分类列且存在重复值 -> group
     5. 普通连续/离散数值列 -> numeric
@@ -293,7 +364,11 @@ def infer_column_role(
     if pd.api.types.is_datetime64_any_dtype(series):
         return "datetime"
 
-    # 2. 数值类型（排除布尔列）
+    # 2. 明确的分组关键词优先于数值类型，兼容 1/2/3 这类整数编码分组
+    if is_group_keyword and not is_rep_keyword:
+        return "group"
+
+    # 3. 数值类型（排除布尔列）
     if pd.api.types.is_numeric_dtype(series) and not pd.api.types.is_bool_dtype(series):
         is_int_like = pd.api.types.is_integer_dtype(valid) or bool(
             np.all(np.equal(np.mod(valid.to_numpy(dtype=float), 1), 0))
@@ -314,9 +389,7 @@ def infer_column_role(
                 and nunique == max_v
                 and len(int_vals) >= nunique * 2
             ):
-                diffs = int_vals.diff().dropna()
-                step_one_ratio = float((diffs == 1).mean()) if len(diffs) > 0 else 0.0
-                if is_unnamed or step_one_ratio >= 0.5 or is_rep_keyword:
+                if is_unnamed or is_rep_keyword:
                     return "replicate_id"
 
             # 特征匹配 B：严格从 1 或 0 递增的全局序号列
@@ -327,7 +400,7 @@ def infer_column_role(
 
         return "numeric"
 
-    # 3. 文本 / 类别列：若表头明确包含 分组/组别/处理/group/treatment -> 优先设为 group
+    # 4. 文本 / 类别列：若表头明确包含 分组/组别/处理/group/treatment -> 优先设为 group
     if is_group_keyword:
         return "group"
 
@@ -337,7 +410,7 @@ def infer_column_role(
     if is_rep_keyword and nunique >= len(sample_str) * 0.9:
         return "replicate_id"
 
-    # 检测是否为时间列
+    # 5. 检测是否为时间列
     mostly_pure_digits = sample_str.str.match(r"^\d+(\.\d+)?$").mean() > 0.5
     if not mostly_pure_digits:
         with warnings.catch_warnings():
@@ -346,7 +419,7 @@ def infer_column_role(
         if int(parsed.notna().sum()) / len(valid) > 0.8:
             return "datetime"
 
-    # 4. 文本/分类列存在重复值（如 40 个处理组） -> group
+    # 6. 文本/分类列存在重复值（如 40 个处理组） -> group
     if nunique >= 2 and nunique < len(sample_str):
         return "group"
 
