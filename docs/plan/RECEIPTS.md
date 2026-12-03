@@ -57,7 +57,7 @@
 - `BUG-T5-03`：Axios 错误拦截器无法规范化 FastAPI 结构化 `detail`；已在 T5 修复。
 - `BUG-T3-01`：`AsyncOpenAI` 构造期异常未进入兜底；已在 T3 修复。
 - `BUG-T3-02`：报告紧凑摘要未过滤不显著结果；已在 T3 修复。
-- `BUG-T7-01`：默认 `/api/analyze/{file_id}` 结果尚未接入报告字段语义摘要；T7 发现、T8 复现，待后续修复。
+- `BUG-T7-01`：默认 `/api/analyze/{file_id}` 结果尚未接入报告字段语义摘要；T7 发现、T8 复现，已在 R2 修复。
 - `BUG-T6-01`：T4 锁文件中的 NumPy/SciPy 版本与 Python 3.11 矩阵不兼容；已在 T6 修复。
 - `BUG-T6-02`：前端 Dockerfile 未使用锁文件且缺少 `.dockerignore`；已在 T6 修复。
 - `BUG-T8-01`：报告使用 `v-html` 直接渲染 `marked.parse` 结果且无 HTML sanitizer，存在 XSS 风险；待后续修复。
@@ -539,4 +539,68 @@
   - `docs/images/v0.5.1/R4-sheet2-analysis.png`
 - 遗留问题：
   - 前端主 JS chunk 大包体警告仍存在，不影响 Q5。
+  - 未推送远程，等待协调者复核并合并。
+
+### 回执：R2 默认分析接回报告（门禁 Q3）
+
+- 分支：`fix/R2-analyze-to-report`
+- 提交：`72da77a`（默认分析接线、报告回退与浏览器证据）；本回执单独提交。
+- 门禁：**Q3**
+- 变更文件：
+  - `backend/app/services/reporter.py`
+  - `backend/tests/test_api_e2e.py`
+  - `backend/tests/test_reporter.py`
+  - `frontend/src/App.vue`
+  - `frontend/src/api/__tests__/client.spec.js`
+  - `frontend/src/components/stats/AnalysisPanel.vue`
+  - `frontend/src/composables/useDefaultAnalysis.js`
+  - `frontend/src/composables/__tests__/useDefaultAnalysis.spec.js`
+  - `docs/images/v0.5.1/R2-sample1-default-analysis-report.png`
+  - `docs/images/v0.5.1/R2-sample2-default-analysis-report.png`
+  - `docs/plan/RECEIPTS.md`
+- 实现结果：
+  - 新增 `useDefaultAnalysis`，以 `datasetKey = fileId#activeSheet#cleanVersion`
+    为请求身份；体检、换 Sheet、每次清洗后自动请求默认分析。
+  - 请求携带数据集键并在响应落地前再次核对；换表后才返回的旧响应会被丢弃。
+    同一数据集正在执行时复用同一 Promise，进入报告页时仅在结果过期或缺失后补请求。
+  - `App.vue` 将默认分析结果接到 `ReportPanel`，报告入口不再要求先运行四种深度统计。
+  - 分析 Tab 顶部新增轻量默认分析概览，显示分析行数、数值/时间/分组列数和
+    `warnings`；请求失败时显示原因并允许重试。
+  - `build_compact_summary` 的 `analyzed_rows` 使用
+    `analysis.rows → analysis.filtered_rows → after_stats.rows → before_stats.rows`
+    回退链，并保留 `0` 作为有效行数。
+  - 规则报告字段计数直接使用 `AnalyzeResponse.column_types`；结果缺失时明确写
+    “未执行默认分析”，不再伪造三列均为 0。新增“分析限制说明”章节并转义、
+    展示 `analysis.warnings`。
+- 验收命令与结果：
+  - `cd backend; .\.venv\Scripts\python.exe -m pytest tests/test_reporter.py tests/test_api_e2e.py -q`
+    → 通过，`12 passed`。
+  - `cd backend; .\.venv\Scripts\python.exe -m pytest -rxs -q`
+    → 通过，`129 passed`，无 xfail / skip；总覆盖率 **92%**，
+    `reporter.py` **88%**。
+  - `cd frontend; npm test`
+    → 通过，6 个测试文件、`33 passed`；新增默认分析获取、竞态丢弃、
+    同键去重和过期重取用例。
+  - `cd frontend; $env:TEMP="$PWD\.tmp"; $env:TMP=$env:TEMP; npm run verify`
+    → 通过；10 个 SFC、33 个 Vitest 用例、642 个模块生产构建及
+    CSS/Tailwind CDN 门禁全部通过；CSS 43.24 kB。
+  - `git diff --check` → 通过，无空白错误。
+- Q3 结果：
+  - 示例 1 未清洗、未运行深度统计，直接生成报告：分析 **70** 行，
+    数值列 **3**、时间列 **1**、分组列 **1**，与 `/api/analyze` 完全一致。
+  - 示例 2 推荐清洗后、未运行深度统计，直接生成报告：分析 **66** 行，
+    数值列 **3**、时间列 **0**、分组列 **1**。
+  - 示例 2 报告包含 3 项显著组间差异：`yield_g` ANOVA
+    `F=333.0464, p=0`、`growth_rate` `F=121.0013, p=0`、
+    `water_ml` `F=202.7021, p=0`。
+  - 后端参数化 E2E 直接断言
+    `analyzed_rows == after_stats.rows`、字段计数与 `column_types` 一致、
+    示例 2 显著项非空；`analysis_result=None` 单测覆盖非零行数回退和
+    “未执行默认分析”文案。
+- 证据：
+  - `docs/images/v0.5.1/R2-sample1-default-analysis-report.png`
+  - `docs/images/v0.5.1/R2-sample2-default-analysis-report.png`
+  - 浏览器 console error 日志：`[]`
+- 遗留问题：
+  - 主 JS chunk 约 1.37 MB 的 Rollup 大包体警告仍存在，不影响 Q3。
   - 未推送远程，等待协调者复核并合并。
