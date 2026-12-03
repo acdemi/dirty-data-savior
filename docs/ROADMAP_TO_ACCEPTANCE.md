@@ -557,7 +557,7 @@ flowchart LR
 | T0 | ✅ 已合并 | test/T0-baseline | d084a64 | 执行 Agent T0 | 2 个冒烟用例通过；前端构建通过；真实 tmp 文件数保持 89 |
 | T1 | ✅ 已合并 | test/T1-profiler-cleaner | 2e83c14 | 执行 Agent T1 | 52 passed、4 xfailed；profiler 94%、cleaner 95%；4 个缺陷待 T3 修复 |
 | T2 | ✅ 已合并 | test/T2-stats-engine | e97a73d | 执行 Agent T2 | 26 passed、2 xfailed；stats_engine 86%、analyzer 91%；2 个退化缺陷待 T3 修复 |
-| T3 | ⬜ 待开始 | | | | |
+| T3 | ✅ 已合并 | fix/T3-api-e2e | 1d0aed4 | 执行 Agent T3 | 99 passed；总覆盖率 91%；无 xfail/skip；6 个缺陷已修复 |
 | T4 | ⬜ 待开始 | | | | |
 | T5 | ✅ 已合并 | test/T5-frontend | 48f49fd | 执行 Agent T5 | npm verify 通过；16 tests；SFC 10/10；lines 100%、branches 91.04% |
 | T6 | ⬜ 待开始 | | | | |
