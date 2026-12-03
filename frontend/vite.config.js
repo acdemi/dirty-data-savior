@@ -17,6 +17,20 @@ export default defineConfig({
       },
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined
+          if (id.includes('/echarts/') || id.includes('/zrender/')) return 'echarts-vendor'
+          if (id.includes('/marked/') || id.includes('/dompurify/')) return 'markdown-vendor'
+          if (id.includes('/vue/') || id.includes('/@vue/')) return 'vue-vendor'
+          if (id.includes('/axios/')) return 'network-vendor'
+          return 'vendor'
+        },
+      },
+    },
+  },
   test: {
     environment: 'node',
     coverage: {
