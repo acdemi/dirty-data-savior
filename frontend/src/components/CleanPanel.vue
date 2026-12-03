@@ -212,163 +212,69 @@
       </div>
     </section>
 
-    <!-- 2. 清洗前后对比与日志区 -->
+    <!-- 2. 清洗前后 Diff 条与可折叠审计日志 -->
     <template v-if="cleanResult">
-      <!-- 清洗前后核心指标对比卡片 -->
-      <section class="space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
-            <span>清洗前后指标对比</span>
-            <span class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-              清洗已完成
-            </span>
-          </h3>
-
-          <button
-            type="button"
-            @click="$emit('skip-to-analysis')"
-            class="inline-flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition shadow-sm cursor-pointer"
-          >
-            <span>下一步：进入统计与绘图 (Tab 2) →</span>
-          </button>
+      <section class="surface-card overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
+          <div>
+            <h3 class="flex items-center gap-2 text-sm font-bold text-slate-900">清洗前后 Diff <span class="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">已完成</span></h3>
+            <p class="mt-0.5 text-xs text-slate-500">横条宽度按清洗前后相对量绘制，数值统一为整数。</p>
+          </div>
+          <a :href="downloadHref" download class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700">
+            下载清洗后 CSV
+          </a>
         </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
-          <!-- 总行数变化 -->
-          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-            <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">总行数变化 (Rows)</p>
-            <div class="mt-2.5 flex items-baseline space-x-2">
-              <span class="text-lg font-medium text-slate-400 line-through">
-                {{ cleanResult.before_stats.rows.toLocaleString() }}
-              </span>
-              <span class="text-slate-400">→</span>
-              <span class="text-3xl font-bold text-slate-900">
-                {{ cleanResult.after_stats.rows.toLocaleString() }}
-              </span>
-              <span
-                class="text-xs font-semibold px-2 py-0.5 rounded-full"
-                :class="rowDelta < 0 ? 'bg-blue-50 text-blue-600' : 'bg-slate-100 text-slate-600'"
-              >
-                {{ formatDelta(rowDelta) }}
-              </span>
+        <div class="grid divide-y divide-slate-100 md:grid-cols-3 md:divide-x md:divide-y-0">
+          <div v-for="item in cleanDiffItems" :key="item.key" class="space-y-3 px-5 py-4">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-slate-600">{{ item.label }}</span>
+              <span class="tabular-nums rounded-full px-2 py-0.5 text-[10px] font-bold" :class="item.delta < 0 ? 'bg-emerald-50 text-emerald-700' : item.delta > 0 ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-500'">{{ formatDelta(item.delta) }}</span>
             </div>
-            <p class="mt-1.5 text-xs text-slate-400">总列数保持 {{ cleanResult.after_stats.cols }} 列不变</p>
-          </div>
-
-          <!-- 总缺失值变化 -->
-          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-            <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">全表总缺失值 (Total Missing)</p>
-            <div class="mt-2.5 flex items-baseline space-x-2">
-              <span class="text-lg font-medium text-slate-400 line-through">
-                {{ cleanResult.before_stats.total_missing.toLocaleString() }}
-              </span>
-              <span class="text-slate-400">→</span>
-              <span
-                class="text-3xl font-bold"
-                :class="cleanResult.after_stats.total_missing === 0 ? 'text-emerald-600' : 'text-amber-600'"
-              >
-                {{ cleanResult.after_stats.total_missing.toLocaleString() }}
-              </span>
-              <span
-                class="text-xs font-semibold px-2 py-0.5 rounded-full"
-                :class="missingDelta < 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'"
-              >
-                {{ formatDelta(missingDelta) }}
-              </span>
+            <div class="flex items-end gap-2">
+              <span class="tabular-nums text-sm font-medium text-slate-400 line-through">{{ item.before.toLocaleString() }}</span>
+              <span class="pb-0.5 text-xs text-slate-300">→</span>
+              <span class="tabular-nums text-2xl font-bold" :class="item.after === 0 ? 'text-emerald-600' : 'text-slate-900'">{{ item.after.toLocaleString() }}</span>
             </div>
-            <p class="mt-1.5 text-xs text-slate-400">
-              {{ cleanResult.after_stats.total_missing === 0 ? '所有可用列缺失值已清零' : '剩余少量全空列或未处理缺失值' }}
-            </p>
-          </div>
-
-          <!-- 重复行数变化 -->
-          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-            <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">重复行数 (Duplicates)</p>
-            <div class="mt-2.5 flex items-baseline space-x-2">
-              <span class="text-lg font-medium text-slate-400 line-through">
-                {{ cleanResult.before_stats.duplicate_rows.toLocaleString() }}
-              </span>
-              <span class="text-slate-400">→</span>
-              <span
-                class="text-3xl font-bold"
-                :class="cleanResult.after_stats.duplicate_rows === 0 ? 'text-emerald-600' : 'text-amber-600'"
-              >
-                {{ cleanResult.after_stats.duplicate_rows.toLocaleString() }}
-              </span>
-              <span
-                class="text-xs font-semibold px-2 py-0.5 rounded-full"
-                :class="dupDelta < 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'"
-              >
-                {{ formatDelta(dupDelta) }}
-              </span>
+            <div class="space-y-1.5">
+              <div class="h-1.5 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-slate-300" :style="{ width: item.beforeWidth }"></div></div>
+              <div class="h-2.5 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full transition-all" :class="item.after === 0 ? 'bg-emerald-500' : 'bg-indigo-500'" :style="{ width: item.afterWidth }"></div></div>
             </div>
-            <p class="mt-1.5 text-xs text-slate-400">
-              {{ cleanResult.after_stats.duplicate_rows === 0 ? '当前数据集已无重复记录' : '当前仍存在完全重复行' }}
-            </p>
           </div>
         </div>
       </section>
 
-      <!-- 清洗执行日志列表 -->
-      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+      <section class="surface-card overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
           <div>
-            <h3 class="text-base font-bold text-slate-900">自动化清洗审计日志 (Cleaning Logs)</h3>
-            <p class="text-xs text-slate-500 mt-0.5">详细记录隐形空格清理、去重、缺失值插补与组内异常值处理每一环节的改动</p>
+            <h3 class="text-sm font-bold text-slate-900">自动化清洗审计日志</h3>
+            <p class="mt-0.5 text-xs text-slate-500">逐项记录空格清理、去重、插补与异常值处置。</p>
           </div>
-          <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
-            共 {{ cleanResult.logs.length }} 条操作记录
-          </span>
+          <button type="button" @click="logsExpanded = !logsExpanded" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-indigo-300 hover:text-indigo-700">
+            {{ logsExpanded ? '收起日志' : `展开全部 ${cleanResult.logs.length} 条` }}
+          </button>
         </div>
-
         <ul class="divide-y divide-slate-100 text-sm">
-          <li
-            v-for="(logItem, idx) in cleanResult.logs"
-            :key="idx"
-            class="px-6 py-3.5 flex items-start space-x-3 hover:bg-slate-50/80 transition"
-          >
-            <span class="mt-0.5 w-5 h-5 rounded-full bg-blue-50 text-blue-600 text-xs font-mono flex items-center justify-center shrink-0">
-              {{ idx + 1 }}
-            </span>
-            <span class="text-slate-700 leading-relaxed">{{ logItem }}</span>
+          <li v-for="(logItem, idx) in visibleCleanLogs" :key="`${idx}-${logItem}`" class="flex items-start gap-3 px-5 py-3">
+            <span class="tabular-nums mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-[10px] font-bold text-indigo-700">{{ idx + 1 }}</span>
+            <span class="leading-6 text-slate-600">{{ logItem }}</span>
           </li>
         </ul>
       </section>
 
-      <!-- 清洗后前 10 行结果预览与 CSV 下载 -->
-      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-4">
+      <section class="surface-card overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
           <div>
-            <h3 class="text-base font-bold text-slate-900">清洗后数据预览 (前 10 行)</h3>
-            <p class="text-xs text-slate-500 mt-0.5">
-              导出的 CSV 默认采用 <code class="font-mono text-blue-600">UTF-8-SIG</code> 编码，使用 Excel 直接双击打开不会出现中文乱码
-            </p>
+            <h3 class="text-sm font-bold text-slate-900">清洗后数据预览</h3>
+            <p class="mt-0.5 text-xs text-slate-500">CSV 使用 UTF-8-SIG 编码；原始文件保持不变。</p>
           </div>
-
-          <a
-            :href="downloadHref"
-            download
-            class="inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition shadow-sm"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-            </svg>
-            <span>下载清洗后 CSV</span>
-          </a>
+          <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-500">前 {{ cleanResult.preview.length }} 行</span>
         </div>
-
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-sm whitespace-nowrap">
+        <div class="table-scroll-shell">
+          <table class="academic-table text-sm">
             <thead>
-              <tr class="bg-slate-50/80 text-slate-600 text-xs border-b border-slate-200">
-                <th class="py-3 px-4 font-semibold text-slate-400 w-12 text-center">#</th>
-                <th
-                  v-for="col in columns"
-                  :key="col.name"
-                  class="py-3 px-4 font-semibold"
-                >
-                  {{ col.name }}
-                </th>
+              <tr>
+                <th class="academic-sticky w-12 text-center">#</th>
+                <th v-for="col in columns" :key="col.name">{{ col.name }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -377,13 +283,13 @@
                 :key="rIdx"
                 class="hover:bg-slate-50/80 transition"
               >
-                <td class="py-2.5 px-4 text-xs font-mono text-slate-400 text-center bg-slate-50/40">
+                <td class="academic-sticky tabular-nums text-center font-mono text-xs text-slate-400">
                   {{ rIdx + 1 }}
                 </td>
                 <td
                   v-for="col in columns"
                   :key="col.name"
-                  class="py-2.5 px-4 max-w-xs truncate"
+                  class="max-w-xs truncate"
                 >
                   <span
                     v-if="row[col.name] === null || row[col.name] === undefined"
@@ -433,6 +339,7 @@ const emit = defineEmits(['cleaned', 'skip-to-analysis'])
 const cleaning = ref(false)
 const cleanError = ref('')
 const cleanResult = ref(null)
+const logsExpanded = ref(false)
 
 // 自动识别推荐的分组列和重复编号忽略列
 const groupColumnOptions = computed(() => {
@@ -505,6 +412,33 @@ const dupDelta = computed(() => {
   return cleanResult.value.after_stats.duplicate_rows - cleanResult.value.before_stats.duplicate_rows
 })
 
+const cleanDiffItems = computed(() => {
+  if (!cleanResult.value) return []
+  const build = (key, label, before, after, unit = '') => {
+    const ceiling = Math.max(Number(before) || 0, Number(after) || 0, 1)
+    return {
+      key,
+      label,
+      before,
+      after,
+      unit,
+      delta: after - before,
+      beforeWidth: `${((Number(before) || 0) / ceiling) * 100}%`,
+      afterWidth: `${((Number(after) || 0) / ceiling) * 100}%`,
+    }
+  }
+  return [
+    build('rows', '有效行数', cleanResult.value.before_stats.rows, cleanResult.value.after_stats.rows),
+    build('missing', '全表缺失值', cleanResult.value.before_stats.total_missing, cleanResult.value.after_stats.total_missing),
+    build('duplicates', '重复行', cleanResult.value.before_stats.duplicate_rows, cleanResult.value.after_stats.duplicate_rows),
+  ]
+})
+
+const visibleCleanLogs = computed(() => {
+  if (!cleanResult.value?.logs) return []
+  return logsExpanded.value ? cleanResult.value.logs : cleanResult.value.logs.slice(0, 3)
+})
+
 const downloadHref = computed(() => getDownloadUrl(props.fileId))
 
 function formatDelta(delta) {
@@ -538,6 +472,7 @@ async function executeClean() {
       ignore_cols: autoIgnoredCols.value,
     })
     cleanResult.value = res
+    logsExpanded.value = false
     emit('cleaned', res)
   } catch (err) {
     cleanError.value = err.message || '执行数据清洗失败，请重试'
