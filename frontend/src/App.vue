@@ -600,6 +600,7 @@
             :columns-info="uploadData.columns_info"
             :group-candidates="uploadData.group_candidates"
             :clean-version="cleanVersion"
+            :dataset-key="datasetKey"
             :is-active="activeTab === 'analyze'"
             @stats-updated="onStatsUpdated"
             @go-report="switchTab('report')"
@@ -700,6 +701,11 @@ const cleanData = ref(null)
 const analysisResult = ref(null)
 const statsResults = ref(null)
 const cleanVersion = ref(0)
+
+// 数据身份变化时，所有分析状态都必须失效；file_id 在 Excel 切换 Sheet 时会复用。
+const datasetKey = computed(
+  () => `${fileId.value}#${uploadData.value?.active_sheet ?? ''}#${cleanVersion.value}`
+)
 
 // 上传与交互状态
 const isDragging = ref(false)

@@ -208,6 +208,7 @@
       :group-col="effectiveGroupCol"
       :groups="effectiveGroups"
       :metric-columns="metricColumns"
+      :dataset-key="datasetKey"
       :is-active="isActive && activeMode === 'regression'"
       @result="(res) => onPanelResult('regression', res)"
     />
@@ -218,6 +219,7 @@
       :group-col="effectiveGroupCol"
       :groups="effectiveGroups"
       :metric-columns="metricColumns"
+      :dataset-key="datasetKey"
       :is-active="isActive && activeMode === 'difference'"
       @result="(res) => onPanelResult('difference', res)"
     />
@@ -228,6 +230,7 @@
       :group-col="effectiveGroupCol"
       :groups="effectiveGroups"
       :metric-columns="metricColumns"
+      :dataset-key="datasetKey"
       :is-active="isActive && activeMode === 'correlation'"
       @result="(res) => onPanelResult('correlation', res)"
     />
@@ -238,6 +241,7 @@
       :group-col="effectiveGroupCol"
       :groups="effectiveGroups"
       :metric-columns="metricColumns"
+      :dataset-key="datasetKey"
       :is-active="isActive && activeMode === 'pca'"
       @result="(res) => onPanelResult('pca', res)"
     />
@@ -256,6 +260,7 @@ const props = defineProps({
   columnsInfo: { type: Array, default: () => [] },
   groupCandidates: { type: Object, default: () => ({}) },
   cleanVersion: { type: Number, default: 0 },
+  datasetKey: { type: String, default: '' },
   isActive: { type: Boolean, default: false },
 })
 
@@ -282,6 +287,7 @@ const results = reactive({
 })
 
 const availableGroupCols = computed(() => Object.keys(props.groupCandidates || {}))
+const availableGroupColsKey = computed(() => availableGroupCols.value.join('\u0000'))
 const hasGroupCandidates = computed(() => availableGroupCols.value.length > 0)
 
 const metricColumns = computed(() =>
@@ -386,6 +392,13 @@ function resetAllResults() {
   emit('stats-updated', { regression: null, difference: null, correlation: null, pca: null })
 }
 
+function resetDatasetState() {
+  selectedGroupCol.value = ''
+  selectedGroups.value = []
+  groupSearchQuery.value = ''
+  resetAllResults()
+}
+
 function switchMode(mode) {
   activeMode.value = mode
   nextTick(() => {
@@ -398,18 +411,18 @@ function resizeCharts() {
 }
 
 watch(
-  () => props.cleanVersion,
-  () => {
-    resetAllResults()
-  }
-)
-
-watch(
   () => props.fileId,
   () => {
     selectedGroupCol.value = ''
     selectedGroups.value = []
     resetAllResults()
+  }
+)
+
+watch(
+  () => props.datasetKey,
+  () => {
+    resetDatasetState()
   }
 )
 
@@ -423,16 +436,21 @@ watch(
 )
 
 watch(
-  () => availableGroupCols.value.length,
-  (count) => {
-    if (!count) {
+  () => availableGroupColsKey.value,
+  (key, previousKey) => {
+    if (!key) {
       selectedGroupCol.value = ''
       selectedGroups.value = []
       return
     }
-    if (!selectedGroupCol.value) {
+    if (previousKey === undefined) {
       selectedGroupCol.value = availableGroupCols.value[0]
       selectedGroups.value = [...currentAllGroups.value]
+      return
+    }
+    if (selectedGroupCol.value && !availableGroupCols.value.includes(selectedGroupCol.value)) {
+      selectedGroupCol.value = ''
+      selectedGroups.value = []
     }
   },
   { immediate: true }
