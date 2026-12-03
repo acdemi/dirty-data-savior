@@ -195,10 +195,6 @@ def test_infer_column_role_keeps_integer_group_column_as_group() -> None:
     assert profiler.infer_column_role("分组", series, False, 6) == "group"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-T1-02: 循环整数实验因子被启发式规则误判为 replicate_id",
-)
 def test_infer_column_role_does_not_drop_repeated_integer_factor() -> None:
     series = pd.Series([1, 2, 3, 1, 2, 3, 1, 2, 3], dtype="int64")
 

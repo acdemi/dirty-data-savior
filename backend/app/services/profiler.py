@@ -276,7 +276,7 @@ def infer_column_role(
     """
     智能推断列的推荐角色 suggested_role（关键词 + 数据特征双重匹配）：
     1. 表头包含 分组/组别/处理/group/treatment（不区分大小写）且为文本/分类列 -> 优先设为 group
-    2. 表头包含 重复/编号/rep/id 或数值呈 1~N 规律循环 -> 设为 replicate_id
+    2. 未命名列或表头包含 重复/编号/rep/id，且数值呈 1~N 循环 -> replicate_id
     3. 原生时间列或文本时间解析成功率 > 80% -> datetime
     4. 文本/分类列且存在重复值 -> group
     5. 普通连续/离散数值列 -> numeric
@@ -318,9 +318,7 @@ def infer_column_role(
                 and nunique == max_v
                 and len(int_vals) >= nunique * 2
             ):
-                diffs = int_vals.diff().dropna()
-                step_one_ratio = float((diffs == 1).mean()) if len(diffs) > 0 else 0.0
-                if is_unnamed or step_one_ratio >= 0.5 or is_rep_keyword:
+                if is_unnamed or is_rep_keyword:
                     return "replicate_id"
 
             # 特征匹配 B：严格从 1 或 0 递增的全局序号列
