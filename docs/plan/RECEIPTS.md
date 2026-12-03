@@ -819,3 +819,27 @@
 - 发现的算法/业务 Bug：无。
 - 遗留问题：接口路由挂载和 Tab2 导航留给 V7。
 - M9：未推送；由协调者在第 2 波完成后统一推送。
+
+### 回执：V5 分布探索与正态诊断（门禁 M0、M5、M9）
+
+- 分支：`feat/V5-distribution-diagnostics`
+- 提交：`d409806e25a3abf5c7e00a9376a1e054111cb441`
+- 变更文件：
+  - `backend/app/schemas/stats_distribution.py`
+  - `backend/app/services/stats_distribution.py`
+  - `backend/tests/test_stats_distribution.py`
+  - `frontend/src/components/stats/DistributionPanel.vue`
+  - `frontend/src/components/stats/__tests__/distributionPanelReset.spec.js`
+- 验收命令与结果：
+  - `.\.venv\Scripts\python.exe -m pytest -rxs --cov=app --cov-report=term`
+    → `135 passed`，总覆盖率 92%，`stats_distribution.py` 93%，
+    无 xfail/skip。
+  - `npm run verify` → 34 个 Vitest 用例、11/11 SFC、production build
+    和 `check:build` 全部通过。
+- M5：偏度、超额峰度、P5/P25/P50/P75/P95 与 SciPy / NumPy 对拍；
+  直方图与正态拟合曲线、Q-Q 理论分位数与样本分位点对拍通过；
+  Q-Q 超 3000 点等距降采样；Shapiro-Wilk 超 5000 点固定种子 42
+  无放回抽样；常数列和有效值不足时无 NaN/Inf。
+- 发现的算法/业务 Bug：无。
+- 遗留问题：接口挂载、Tab2 导航和报告摘要联动留给 V7。
+- M9：未推送；由协调者在第 2 波完成后统一推送。
