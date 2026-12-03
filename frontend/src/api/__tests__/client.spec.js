@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => {
 vi.mock('axios', () => ({ default: mocks.axios }))
 
 import {
+  analyzeDataFile,
   checkHealth,
   getApiErrorMessage,
   getDownloadUrl,
@@ -86,8 +87,10 @@ describe('API 客户端', () => {
     }
 
     await expect(checkHealth()).resolves.toEqual({ status: 'ok' })
+    await expect(analyzeDataFile('a b')).resolves.toEqual({ status: 'ok' })
     await expect(runRegressionAnalysis(payload)).resolves.toEqual({ rows: 10 })
     expect(mocks.get).toHaveBeenCalledWith('/health')
+    expect(mocks.get).toHaveBeenCalledWith('/analyze/a%20b')
     expect(mocks.post).toHaveBeenCalledWith('/stats/regression', payload)
     expect(getDownloadUrl('a b')).toBe('/api/download/a%20b')
   })

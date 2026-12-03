@@ -38,12 +38,40 @@ def test_report_without_key_streams_fallback_markdown(
     assert "## 一、数据质量与清洗评估" in output
 
 
+def test_build_compact_summary_falls_back_when_default_analysis_is_missing(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    request = ReportRequest(
+        filename="no-analysis.csv",
+        after_stats={"rows": 37, "cols": 4, "total_missing": 0, "duplicate_rows": 0},
+    )
+
+    summary = reporter.build_compact_summary(request)
+    assert summary["analyzed_rows"] == 37
+    assert summary["column_types"] == {}
+    assert summary["analysis_warnings"] == []
+
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    monkeypatch.setattr(reporter, "ENV_PATH", tmp_path / "missing.env")
+    output = asyncio.run(_collect(reporter.stream_diagnostic_report(request)))
+    assert "字段语义结构**：未执行默认分析" in output
+    assert "## 二、分析限制说明" in output
+
+
 def test_build_compact_summary_never_includes_raw_rows_and_filters_results() -> None:
     request = ReportRequest(
         filename="compact.csv",
         analysis_result={
             "source": "cleaned",
             "rows": 42,
+            "column_types": {
+                "numeric": ["温度"],
+                "datetime": [],
+                "categorical": ["组别"],
+                "excluded_id": [],
+            },
+            "warnings": ["零方差列已跳过"],
             "raw_detail_rows": [{"sensor": "should-not-leak", "value": 999}],
             "preview": [{"sensor": "should-not-leak"}],
             "stat_tests": [
@@ -87,6 +115,8 @@ def test_build_compact_summary_never_includes_raw_rows_and_filters_results() -> 
     summary = reporter.build_compact_summary(request)
 
     assert summary["analyzed_rows"] == 42
+    assert summary["column_types"]["numeric"] == ["温度"]
+    assert summary["analysis_warnings"] == ["零方差列已跳过"]
     assert "raw_detail_rows" not in summary
     assert "preview" not in summary
     assert "should-not-leak" not in str(summary)

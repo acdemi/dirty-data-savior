@@ -167,3 +167,51 @@ def test_full_api_workflow_for_builtin_samples(
     assert "演示模式 - 未配置 API Key" in report.text
     assert "# " in report.text
     assert "## " in report.text
+
+
+@pytest.mark.parametrize(
+    "sample_name",
+    ["sensor_logs_dirty.csv", "experiment_groups_dirty.csv"],
+)
+def test_default_analysis_drives_report_without_deep_statistics(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    sample_name: str,
+) -> None:
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    monkeypatch.setattr(reporter, "ENV_PATH", tmp_path / "missing.env")
+
+    profile = _validated(client.post(f"/api/samples/{sample_name}"), DataProfileResponse)
+    clean = _validated(
+        client.post("/api/clean", json={"file_id": profile.file_id}),
+        CleanResponse,
+    )
+    analysis = _validated(
+        client.get(f"/api/analyze/{profile.file_id}"),
+        AnalyzeResponse,
+    )
+
+    request = ReportRequest(
+        filename=profile.filename,
+        clean_logs=clean.logs,
+        before_stats=clean.before_stats,
+        after_stats=clean.after_stats,
+        analysis_result=analysis.model_dump(),
+    )
+    summary = reporter.build_compact_summary(request)
+
+    assert summary["analyzed_rows"] == clean.after_stats["rows"]
+    assert summary["column_types"] == analysis.column_types.model_dump()
+    assert summary["column_types"]["numeric"]
+    report = client.post("/api/report", json=request.model_dump())
+    assert report.status_code == 200, report.text
+    assert (
+        f"数值分析列 **{len(analysis.column_types.numeric)}** 个"
+        in report.text
+    )
+
+    if sample_name == "experiment_groups_dirty.csv":
+        significant = summary["hypothesis_testing"]["significant_items_p_lt_0_05"]
+        assert significant
+        assert all(item["p_value"] < 0.05 for item in significant)

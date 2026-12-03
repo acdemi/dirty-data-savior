@@ -79,6 +79,38 @@
           </p>
         </button>
       </div>
+
+      <div class="mx-4 sm:mx-6 mb-4 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="font-bold text-slate-700">默认分析概览</span>
+            <span v-if="defaultAnalysisLoading" class="text-indigo-600">正在执行字段分类与默认检验…</span>
+            <span v-else-if="defaultAnalysisError" class="text-rose-600">{{ defaultAnalysisError }}</span>
+            <template v-else-if="defaultAnalysis">
+              <span class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700">
+                分析行数：{{ defaultAnalysis.rows ?? '—' }}
+              </span>
+              <span class="px-2 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700">
+                数值列：{{ defaultAnalysis.column_types?.numeric?.length ?? 0 }}
+              </span>
+              <span class="px-2 py-0.5 rounded-full bg-cyan-50 border border-cyan-200 text-cyan-700">
+                时间列：{{ defaultAnalysis.column_types?.datetime?.length ?? 0 }}
+              </span>
+              <span class="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700">
+                分组列：{{ defaultAnalysis.column_types?.categorical?.length ?? 0 }}
+              </span>
+            </template>
+            <span v-else class="text-slate-500">等待数据集就绪</span>
+          </div>
+          <span class="text-[11px] text-slate-500">该结果会自动带入 AI 诊断报告</span>
+        </div>
+        <ul
+          v-if="defaultAnalysis?.warnings?.length"
+          class="mt-2 space-y-1 text-[11px] leading-relaxed text-amber-700"
+        >
+          <li v-for="warning in defaultAnalysis.warnings" :key="warning">• {{ warning }}</li>
+        </ul>
+      </div>
     </section>
 
     <!-- 共享的分组子集过滤器（可折叠） -->
@@ -262,6 +294,9 @@ const props = defineProps({
   cleanVersion: { type: Number, default: 0 },
   datasetKey: { type: String, default: '' },
   isActive: { type: Boolean, default: false },
+  defaultAnalysis: { type: Object, default: null },
+  defaultAnalysisLoading: { type: Boolean, default: false },
+  defaultAnalysisError: { type: String, default: '' },
 })
 
 const emit = defineEmits(['stats-updated', 'go-report'])

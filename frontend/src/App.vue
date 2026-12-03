@@ -602,6 +602,9 @@
             :clean-version="cleanVersion"
             :dataset-key="datasetKey"
             :is-active="activeTab === 'analyze'"
+            :default-analysis="analysisResult"
+            :default-analysis-loading="analysisLoading"
+            :default-analysis-error="analysisError"
             @stats-updated="onStatsUpdated"
             @go-report="switchTab('report')"
           />
@@ -640,7 +643,7 @@
           </div>
 
           <ReportPanel
-            v-if="statsResults"
+            v-if="statsResults || analysisResult"
             :filename="uploadData.filename"
             :clean-result="cleanData"
             :analysis-result="analysisResult"
@@ -657,16 +660,17 @@
                 <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
             </div>
-            <h3 class="text-base font-bold text-slate-900">生成 AI 诊断报告前需先完成深度统计计算</h3>
+            <h3 class="text-base font-bold text-slate-900">生成 AI 诊断报告前需先完成默认分析或深度统计</h3>
             <p class="text-xs text-slate-500 max-w-md mx-auto">
-              为了确保 AI 报告 100% 引用真实统计量（零幻觉架构），请先前往第二步运行回归、组间差异、相关性或 PCA 分析。
+              系统会自动执行字段分类、描述统计和默认分组检验；也可以继续运行回归、组间差异、相关性和 PCA 等深度分析。
             </p>
+            <p v-if="analysisError" class="text-xs text-rose-600">{{ analysisError }}</p>
             <button
               type="button"
-              @click="switchTab('analyze')"
+              @click="refreshDefaultAnalysis"
               class="inline-flex items-center space-x-2 px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition cursor-pointer shadow-sm"
             >
-              <span>前往第二步：运行深度统计分析 →</span>
+              <span>{{ analysisLoading ? '默认分析执行中…' : '重新执行默认分析' }}</span>
             </button>
           </div>
         </template>
@@ -681,12 +685,13 @@
 </template>
 
 <script setup>
-import { ref, computed, nextTick, onMounted } from 'vue'
+import { ref, computed, nextTick, onMounted, watch } from 'vue'
 import { checkHealth, uploadDataFile, loadSampleDataset, switchExcelSheet } from './api/client.js'
 import CleanPanel from './components/CleanPanel.vue'
 import AnalysisPanel from './components/stats/AnalysisPanel.vue'
 import { buildDeepStatsSummary } from './components/stats/shared/buildStatsSummary.js'
 import ReportPanel from './components/ReportPanel.vue'
+import { useDefaultAnalysis } from './composables/useDefaultAnalysis.js'
 
 const fileInputRef = ref(null)
 const analysisPanelRef = ref(null)
@@ -698,7 +703,6 @@ const activeTab = ref('ingest')
 const fileId = ref('')
 const uploadData = ref(null)
 const cleanData = ref(null)
-const analysisResult = ref(null)
 const statsResults = ref(null)
 const cleanVersion = ref(0)
 
@@ -706,6 +710,18 @@ const cleanVersion = ref(0)
 const datasetKey = computed(
   () => `${fileId.value}#${uploadData.value?.active_sheet ?? ''}#${cleanVersion.value}`
 )
+
+const {
+  analysisResult,
+  analysisLoading,
+  analysisError,
+  refreshDefaultAnalysis,
+  ensureCurrentAnalysis,
+  resetDefaultAnalysis,
+} = useDefaultAnalysis({
+  getFileId: () => fileId.value,
+  getDatasetKey: () => datasetKey.value,
+})
 
 // 上传与交互状态
 const isDragging = ref(false)
@@ -718,6 +734,9 @@ const backendOnline = ref(false)
 async function switchTab(targetTab) {
   if ((targetTab === 'analyze' || targetTab === 'report') && !fileId.value) {
     return
+  }
+  if (targetTab === 'report') {
+    await ensureCurrentAnalysis()
   }
   activeTab.value = targetTab
   window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -733,10 +752,6 @@ async function switchTab(targetTab) {
 function onDataCleaned(cleanRes) {
   cleanData.value = cleanRes
   cleanVersion.value += 1
-}
-
-function onDataAnalyzed(analysisRes) {
-  analysisResult.value = analysisRes
 }
 
 // Tab2 四个深度统计模式的最近一次结果：{ regression, difference, correlation, pca }
@@ -767,6 +782,18 @@ onMounted(async () => {
     backendOnline.value = false
   }
 })
+
+watch(
+  datasetKey,
+  async () => {
+    if (!fileId.value) {
+      resetDefaultAnalysis()
+      return
+    }
+    await refreshDefaultAnalysis()
+  },
+  { immediate: true }
+)
 
 function triggerFileSelect() {
   if (loading.value) return
@@ -801,7 +828,7 @@ function applyNewUploadData(data) {
   uploadData.value = data
   fileId.value = data.file_id
   cleanData.value = null
-  analysisResult.value = null
+  resetDefaultAnalysis()
   statsResults.value = null
   cleanVersion.value = 0
   activeTab.value = 'ingest'
