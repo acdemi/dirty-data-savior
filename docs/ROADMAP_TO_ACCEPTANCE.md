@@ -561,7 +561,7 @@ flowchart LR
 | T4 | ✅ 已合并 | feat/T4-hardening | d3a1008 | 执行 Agent T4 | 122 passed；覆盖率 91%；413/400/TTL/CORS 通过；Docker build 待 CI 补验 |
 | T5 | ✅ 已合并 | test/T5-frontend | 48f49fd | 执行 Agent T5 | npm verify 通过；16 tests；SFC 10/10；lines 100%、branches 91.04% |
 | T6 | ⬜ 待开始 | | | | |
-| T7 | ⬜ 待开始 | | | | |
+| T7 | ✅ 已合并 | docs/T7-readme-sync | 04a689f | 执行 Agent T7 | 13/13 API、8/8 环境变量；链接 4/4；4 张实景截图；npm verify 通过 |
 | T8 | ⬜ 待开始 | | | | |
 
 状态图例：⬜ 待开始 · 🔄 进行中 · 🔍 待复核 · ✅ 已合并 · ❌ 阻塞
