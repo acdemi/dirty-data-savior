@@ -72,3 +72,43 @@
 - 遗留问题：
   - 上述两项统计退化守卫应由后续缺陷修复任务处理，修复后 strict xfail 会自动变为 XPASS，从而提醒移除 xfail 标记。
   - 常数因变量路径会触发 statsmodels `RuntimeWarning: divide by zero`；已由 xfail 固化，不影响当前退出码。
+
+## 回执：T3 API 集成测试 + 报告兜底 + 缺陷修复
+
+- 分支：`fix/T3-api-e2e`
+- 提交：
+  - `7a37b5a`：增加 API 全流程、上传边界与报告兜底测试；清理 reporter 重复格式化函数，补齐 LLM 构造/调用异常兜底与显著结果 P 值过滤。
+  - `1a83284`：修复 **BUG-T1-01**。
+  - `ff72e6b`：修复 **BUG-T1-02**。
+  - `e8f057a`：修复 **BUG-T1-03**。
+  - `25d33fc`：修复 **BUG-T1-04**。
+  - `5d6fb07`：修复 **BUG-T2-01**。
+  - `4658582`：修复 **BUG-T2-02**。
+- 变更文件：
+  - `backend/tests/test_api_e2e.py`
+  - `backend/tests/test_api_upload.py`
+  - `backend/tests/test_reporter.py`
+  - `backend/tests/test_profiler.py`
+  - `backend/tests/test_stats_difference.py`
+  - `backend/tests/test_stats_regression.py`
+  - `backend/app/services/profiler.py`
+  - `backend/app/services/reporter.py`
+  - `backend/app/services/stats_engine.py`
+- 验收命令与结果：
+  - `cd backend; .\.venv\Scripts\python.exe -m pytest tests\test_api_e2e.py tests\test_api_upload.py tests\test_reporter.py -q`
+    → 通过，`13 passed`；覆盖两份内置样例的完整 API 闭环、CSV/XLSX 上传分支、无 Key 兜底与 mock LLM 流式路径。
+  - `cd backend; .\.venv\Scripts\python.exe -m pytest --cov=app --cov-report=term-missing`
+    → 通过，`99 passed in 11.00s`；`backend/app` 总覆盖率 **91%**，其中 `stats_engine.py` 87%、`analyzer.py` 91%、`cleaner.py` 95%、`profiler.py` 92%、`reporter.py` 85%。
+  - `cd backend; .\.venv\Scripts\python.exe -m pytest -rxs -q`
+    → 通过，`99 passed in 10.98s`；无 xfail、无 skip 残留。
+  - `Select-String -Path backend/app/services/reporter.py -Pattern '^def _fmt_(pct|num)'`
+    → `_fmt_pct`、`_fmt_num` 各命中 1 次。
+- 发现的算法/业务 Bug（均已修复并移除 strict xfail）：
+  - `BUG-T1-01`：整数编码分组关键词优先识别为 `group`。
+  - `BUG-T1-02`：命名循环整数实验因子不再被误删为 `replicate_id`。
+  - `BUG-T1-03`：CSV 解析支持前言行、分号分隔符和常见替代分隔符。
+  - `BUG-T1-04`：Excel 合并标题不再被当作表头。
+  - `BUG-T2-01`：`df_within=0` 时不再计算 η²，避免错误的 100% 解释率。
+  - `BUG-T2-02`：常数因变量在回归前显式拦截，避免伪有效模型与除零警告。
+  - reporter 额外缺陷：`AsyncOpenAI` 构造期异常现已进入统一兜底；显著结果只保留 `p < 0.05` 的条目。
+- 遗留问题：无。
