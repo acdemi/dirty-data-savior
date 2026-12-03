@@ -384,3 +384,41 @@
 - 遗留问题：
   - GitHub Actions 远程运行状态待推送授权后补验。
   - A11 是总体结论为 CONDITIONAL PASS 的唯一验收项原因；其余硬性检查均已通过。
+
+## v0.5.1
+
+## 回执：R3 报告 XSS 防护（P1-8）
+
+- 分支：`fix/R3-report-xss`
+- 提交：`2a06a64`（后端转义、前端 DOMPurify 与攻击载荷测试）；本回执单独提交
+- 门禁：**Q4**
+- 变更文件：
+  - `backend/app/services/reporter.py`
+  - `backend/tests/test_reporter.py`
+  - `frontend/src/utils/renderMarkdown.js`
+  - `frontend/src/utils/__tests__/renderMarkdown.spec.js`
+  - `frontend/src/components/ReportPanel.vue`
+  - `frontend/package.json`
+  - `frontend/package-lock.json`
+- 修复内容：
+  - 规则报告新增 `_escape_md_inline`，对 HTML、反引号、竖线、换行、
+    `javascript:` 与 `on*=` 形式做文本化处理，并覆盖文件名、列名、组名、
+    清洗日志和深度统计摘要中的用户可控字符串。发送给 LLM 的 JSON 摘要保持原值。
+  - 新增 `src/utils/renderMarkdown.js`；`ReportPanel.vue` 的 `v-html`
+    只能接收 `marked.parse` 经 DOMPurify 消毒后的 HTML。复制和导出仍使用原始 Markdown。
+  - 新增上传 → 清洗 → 规则报告 XSS 集成回归测试，并覆盖 `<script>`、
+    `<img onerror>`、`<svg onload>`、`javascript:` 链接、`<iframe>`、
+    `on*` 属性、`style` 与 `form` 等前端载荷。
+- 先红后绿：
+  - 修复前规则报告测试失败，报告中出现原样 `<img`、`<script>` 等载荷；
+  - 修复后同一测试出现 `&lt;img` 等实体化文本，原样可执行载荷消失。
+- 验收命令与结果：
+  - `cd backend; .\.venv\Scripts\python.exe -m pytest -rxs --cov=app --cov-report=term-missing`
+    → 通过，`124 passed`；后端总覆盖率 **92%**，`reporter.py` 覆盖率 **88%**。
+  - `cd frontend; $env:TEMP="$PWD\.tmp"; $env:TMP=$env:TEMP; npm run verify`
+    → 通过；10 个 SFC、**25 个 Vitest 用例**、641 个模块生产构建及
+    CSS/Tailwind CDN 门禁全部通过。
+- 发现的算法/业务 Bug：无；本轮修复的是已登记的 `P1-8` 安全边界缺陷。
+- 遗留问题：
+  - 可选的流式 Markdown 节流未纳入本轮，避免扩大 UI 行为变更范围。
+  - 未推送远端，等待协调者复核并合并。
