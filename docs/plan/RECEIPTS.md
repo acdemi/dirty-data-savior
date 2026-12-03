@@ -724,3 +724,27 @@
 
 - 只新增验收报告、审计截图和本回执；未修改业务代码或测试代码。
 - 未推送、未创建 PR、未合并 `master`。
+
+## v0.6.0
+
+### 回执：V3 分类变量列联表检验（门禁 M0、M3、M9）
+
+- 分支：`feat/V3-contingency-chi2`
+- 提交：`a6ae667cb95b353c8f352670dd59e057ef3077ea`
+- 变更文件：
+  - `backend/app/schemas/stats_contingency.py`
+  - `backend/app/services/stats_contingency.py`
+  - `backend/tests/test_stats_contingency.py`
+  - `frontend/src/components/stats/ContingencyPanel.vue`
+- 验收命令与结果：
+  - `.\.venv\Scripts\python.exe -m pytest -rxs --cov=app --cov-report=term`
+    → `135 passed`，总覆盖率 92%，`stats_contingency.py` 92%，无 xfail/skip。
+  - `npm run verify` → 33 个 Vitest 用例、11 个 SFC、production build 和
+    `check:build` 全部通过。
+  - `git diff --check` → 通过。
+- M3：Pearson χ²、Yates、Fisher、Cramér's V 与 SciPy 独立对拍通过；
+  2×2 最小期望频数 `<5` 自动选择 Fisher；支持标准化残差、行列百分比和
+  100% 堆叠图；期望频数 `<5` 比例超过 20% 时产生 warning。
+- 发现的算法/业务 Bug：无。
+- 遗留问题：接口挂载、Tab2 导航、报告摘要联动按计划留给 V7。
+- M9：未推送；由协调者在第 2 波完成后统一推送。
