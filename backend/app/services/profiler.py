@@ -270,8 +270,27 @@ def _read_excel_with_openpyxl(
     if not all_rows:
         return pd.DataFrame(), [], sheet_names, target_sheet
 
-    header_row = all_rows[0]
-    data_rows = all_rows[1:]
+    # 合并标题展开后会在同一行重复相同的标题文本。选择前 20 行中首个
+    # “至少两个非空且互不重复单元格”的行作为真实表头，避免把标题当列名。
+    header_index = 0
+    for index, row in enumerate(all_rows[:20]):
+        values = [
+            str(value).strip()
+            for value in row
+            if not _is_empty_cell(value)
+        ]
+        if len(values) >= 2 and len(set(values)) == len(values):
+            header_index = index
+            break
+    else:
+        if len(all_rows) > 1:
+            for index, row in enumerate(all_rows[:20]):
+                if any(not _is_empty_cell(value) for value in row):
+                    header_index = index
+                    break
+
+    header_row = all_rows[header_index]
+    data_rows = all_rows[header_index + 1 :]
 
     df = pd.DataFrame(data_rows, columns=header_row)
     cleaned_df, was_unnamed = _clean_dataframe_structure(df)

@@ -359,10 +359,6 @@ def test_read_csv_with_preamble_and_semicolon_delimiter() -> None:
     assert frame.columns.tolist() == ["区域", "温度", "湿度"]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-T1-04: Excel 合并标题被当成列名，真正的表头沉入数据行",
-)
 def test_excel_merged_title_is_not_treated_as_header() -> None:
     workbook = openpyxl.Workbook()
     sheet = workbook.active
