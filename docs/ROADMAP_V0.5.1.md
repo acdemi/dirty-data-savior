@@ -409,7 +409,7 @@ docs/CURRENT_STATE_AUDIT.md、docs/ROADMAP_TO_ACCEPTANCE.md §1。
 | R1 | Q1 Q2 | ✅ 已合并 | fix/R1-stats-guards | f888534 | 124 passed；总覆盖 92%、stats_engine 88%；无 xfail/skip |
 | R3 | Q4 | ✅ 已合并 | fix/R3-report-xss | bc97fa1 | 124 passed；reporter 88%；25 前端测试；8 类 XSS 载荷已覆盖 |
 | R4 | Q5 | ✅ 已合并 | fix/R4-sheet-reset | 6a57e31 | 30 前端测试；多 Sheet 切表清空与重新分析 200 |
-| R2 | Q3 | ✅ 已通过本地验收 | fix/R2-analyze-to-report | 72da77a | 129 后端测试；33 前端测试；两份示例直接生成报告 |
+| R2 | Q3 | ✅ 已合并 | fix/R2-analyze-to-report | 621b121 | 129 后端、33 前端测试；两份示例直接生成报告 |
 | R5 | Q7 Q8 | ⬜ | | | |
 | R6 | Q0–Q8 | ⬜ | | | |
 | 推送 | — | ⬜ | `release/v0.5.1` | | 每波合并后推送 |
