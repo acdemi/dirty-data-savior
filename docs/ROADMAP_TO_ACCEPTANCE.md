@@ -559,7 +559,7 @@ flowchart LR
 | T2 | ✅ 已合并 | test/T2-stats-engine | e97a73d | 执行 Agent T2 | 26 passed、2 xfailed；stats_engine 86%、analyzer 91%；2 个退化缺陷待 T3 修复 |
 | T3 | ⬜ 待开始 | | | | |
 | T4 | ⬜ 待开始 | | | | |
-| T5 | ⬜ 待开始 | | | | |
+| T5 | ✅ 已合并 | test/T5-frontend | 48f49fd | 执行 Agent T5 | npm verify 通过；16 tests；SFC 10/10；lines 100%、branches 91.04% |
 | T6 | ⬜ 待开始 | | | | |
 | T7 | ⬜ 待开始 | | | | |
 | T8 | ⬜ 待开始 | | | | |
