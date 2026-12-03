@@ -560,7 +560,7 @@ flowchart LR
 | T3 | ✅ 已合并 | fix/T3-api-e2e | 1d0aed4 | 执行 Agent T3 | 99 passed；总覆盖率 91%；无 xfail/skip；6 个缺陷已修复 |
 | T4 | ✅ 已合并 | feat/T4-hardening | d3a1008 | 执行 Agent T4 | 122 passed；覆盖率 91%；413/400/TTL/CORS 通过；Docker build 待 CI 补验 |
 | T5 | ✅ 已合并 | test/T5-frontend | 48f49fd | 执行 Agent T5 | npm verify 通过；16 tests；SFC 10/10；lines 100%、branches 91.04% |
-| T6 | ⬜ 待开始 | | | | |
+| T6 | ✅ 已合并 | ci/T6-github-actions | d1428d1 | 执行 Agent T6 | 3.11/3.12 测试 122 passed、91.40%；前端 verify 与 Docker build 通过；远程 Actions 待授权 |
 | T7 | ✅ 已合并 | docs/T7-readme-sync | 04a689f | 执行 Agent T7 | 13/13 API、8/8 环境变量；链接 4/4；4 张实景截图；npm verify 通过 |
 | T8 | ⬜ 待开始 | | | | |
 
