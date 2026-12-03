@@ -183,7 +183,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import axios from 'axios'
+import { runDistributionAnalysis } from '../../api/client.js'
 import StatsTable from './StatsTable.vue'
 import StatsChartCard from './StatsChartCard.vue'
 import { fmtNum, fmtP, pValueClass } from './shared/statsFormat.js'
@@ -198,11 +198,6 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['result'])
-
-const distributionApi = axios.create({
-  baseURL: '/api',
-  timeout: 60000,
-})
 
 const selectedMetrics = ref([])
 const bins = ref(20)
@@ -295,7 +290,7 @@ async function runAnalysis() {
   loading.value = true
   errorMsg.value = ''
   try {
-    const { data } = await distributionApi.post('/stats/distribution', {
+    const data = await runDistributionAnalysis({
       file_id: props.fileId,
       metrics: selectedMetrics.value,
       bins: safeBins,
@@ -310,9 +305,7 @@ async function runAnalysis() {
     result.value = null
     emit('result', null)
     errorMsg.value =
-      error?.response?.data?.detail?.[0]?.msg
-      || error?.response?.data?.detail
-      || error?.message
+      error?.message
       || '分布诊断请求失败。'
   } finally {
     loading.value = false

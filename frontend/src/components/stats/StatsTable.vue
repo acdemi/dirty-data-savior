@@ -13,17 +13,29 @@
         </div>
         <p v-if="subtitle" class="mt-1 text-xs text-slate-500 leading-relaxed">{{ subtitle }}</p>
       </div>
-      <button
-        v-if="rows.length"
-        type="button"
-        class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px] font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer shrink-0"
-        @click="handleExport"
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
-        </svg>
-        <span>导出结果 CSV</span>
-      </button>
+      <div v-if="rows.length" class="flex flex-wrap items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          class="inline-flex items-center px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px] font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+          @click="copyTable('tsv')"
+        >
+          {{ copiedType === 'tsv' ? '已复制 TSV' : '复制 TSV' }}
+        </button>
+        <button
+          type="button"
+          class="inline-flex items-center px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px] font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+          @click="copyTable('markdown')"
+        >
+          {{ copiedType === 'markdown' ? '已复制 Markdown' : '复制 Markdown' }}
+        </button>
+        <button
+          type="button"
+          class="inline-flex items-center px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px] font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+          @click="handleExport"
+        >
+          导出 CSV
+        </button>
+      </div>
     </div>
 
     <div v-if="!rows.length" class="px-5 py-8 text-center text-xs text-slate-400">
@@ -58,7 +70,14 @@
 </template>
 
 <script setup>
-import { exportTableCsv, fmtNum, safeFileName } from './shared/statsFormat.js'
+import { ref } from 'vue'
+import {
+  buildMarkdownTable,
+  buildTableTsv,
+  exportTableCsv,
+  fmtNum,
+  safeFileName,
+} from './shared/statsFormat.js'
 
 const props = defineProps({
   title: { type: String, required: true },
@@ -75,6 +94,7 @@ const ALIGN_MAP = {
   center: 'text-center',
   right: 'text-right',
 }
+const copiedType = ref('')
 
 function alignClass(col) {
   if (col.align === 'left') return 'text-left'
@@ -95,6 +115,34 @@ function cellText(row, col) {
 
 function handleExport() {
   exportTableCsv(safeFileName(props.csvName), props.columns, props.rows)
+}
+
+function tableMatrix() {
+  return props.rows.map((row) => props.columns.map((col) => cellText(row, col)))
+}
+
+async function copyTable(type) {
+  const headers = props.columns.map((col) => col.label)
+  const rows = tableMatrix()
+  const text = type === 'markdown'
+    ? buildMarkdownTable(headers, rows)
+    : buildTableTsv(headers, rows)
+  try {
+    await navigator.clipboard.writeText(text)
+  } catch {
+    const textarea = document.createElement('textarea')
+    textarea.value = text
+    textarea.style.position = 'fixed'
+    textarea.style.opacity = '0'
+    document.body.appendChild(textarea)
+    textarea.select()
+    document.execCommand('copy')
+    document.body.removeChild(textarea)
+  }
+  copiedType.value = type
+  window.setTimeout(() => {
+    if (copiedType.value === type) copiedType.value = ''
+  }, 1800)
 }
 </script>
 

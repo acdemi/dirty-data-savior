@@ -77,6 +77,19 @@
           <span>导出 .md 报告</span>
         </button>
 
+        <button
+          v-if="markdownText && !streaming"
+          type="button"
+          :disabled="exportingBundle"
+          @click="exportBundle"
+          class="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl bg-sky-600 text-white text-xs font-semibold hover:bg-sky-700 transition cursor-pointer disabled:opacity-50 shadow-2xs"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+          </svg>
+          <span>{{ exportingBundle ? '正在打包…' : '一键打包 ZIP' }}</span>
+        </button>
+
         <!-- 生成 / 重新生成按钮 -->
         <button
           type="button"
@@ -142,8 +155,17 @@
 <script setup>
 import { ref, computed, watch, onUnmounted } from 'vue'
 import { renderMarkdown } from '../utils/renderMarkdown.js'
+import { exportAnalysisBundle } from '../api/client.js'
 
 const props = defineProps({
+  fileId: {
+    type: String,
+    default: '',
+  },
+  datasetKey: {
+    type: String,
+    default: '',
+  },
   filename: {
     type: String,
     required: true,
@@ -169,6 +191,7 @@ const streaming = ref(false)
 const markdownText = ref('')
 const errorMsg = ref('')
 const copied = ref(false)
+const exportingBundle = ref(false)
 
 let abortController = null
 
@@ -179,7 +202,7 @@ const renderedHtml = computed(() => {
 
 // 切换数据集时中断旧流并清空报告
 watch(
-  () => props.filename,
+  () => [props.filename, props.datasetKey],
   () => {
     cancelStream()
     markdownText.value = ''
@@ -293,6 +316,37 @@ function exportMarkdownFile() {
   link.click()
   document.body.removeChild(link)
   URL.revokeObjectURL(url)
+}
+
+async function exportBundle() {
+  if (!props.fileId || exportingBundle.value) return
+  exportingBundle.value = true
+  errorMsg.value = ''
+  try {
+    const response = await exportAnalysisBundle({
+      file_id: props.fileId,
+      filename: props.filename || 'dataset.csv',
+      report_markdown: markdownText.value || null,
+      stats_summary: props.statsSummary,
+      cleaning_logs: props.cleanResult?.logs || [],
+    })
+    const blob = response instanceof Blob
+      ? response
+      : new Blob([response], { type: 'application/zip' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    const baseName = (props.filename || 'dataset').replace(/\.[^/.]+$/, '')
+    link.href = url
+    link.download = `${baseName}_分析包.zip`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+  } catch (error) {
+    errorMsg.value = error.message || '分析包导出失败，请稍后重试'
+  } finally {
+    exportingBundle.value = false
+  }
 }
 
 onUnmounted(() => {

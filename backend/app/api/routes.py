@@ -1,5 +1,7 @@
 from typing import Optional
-from fastapi import APIRouter, File, Query, UploadFile
+from urllib.parse import quote
+
+from fastapi import APIRouter, File, Query, Response, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 
 from app.schemas.data import (
@@ -9,11 +11,13 @@ from app.schemas.data import (
     CustomAnalyzeRequest,
     CustomAnalyzeResponse,
     DataProfileResponse,
+    ExportBundleRequest,
     ReportRequest,
     SwitchSheetRequest,
 )
 from app.services.analyzer import run_analysis_pipeline, run_custom_analysis_pipeline
 from app.services.cleaner import get_cleaned_file_path, run_cleaning_pipeline
+from app.services.exporter import build_export_bundle
 from app.services.profiler import (
     load_and_profile_sample,
     save_and_profile_file,
@@ -36,6 +40,16 @@ from app.services.stats_engine import (
     run_pca,
     run_regression,
 )
+from app.schemas.stats_contingency import ContingencyRequest, ContingencyResponse
+from app.schemas.stats_distribution import DistributionRequest, DistributionResponse
+from app.schemas.stats_logistic import LogisticRequest, LogisticResponse
+from app.schemas.stats_ttest import TTestRequest, TTestResponse
+from app.schemas.stats_twoway import TwoWayAnovaRequest, TwoWayAnovaResponse
+from app.services.stats_contingency import run_contingency
+from app.services.stats_distribution import run_distribution
+from app.services.stats_logistic import run_logistic
+from app.services.stats_ttest import run_ttest
+from app.services.stats_twoway import run_twoway_anova
 from app.services.storage import validate_file_id
 
 router = APIRouter()
@@ -136,6 +150,72 @@ async def stats_correlation(req: CorrelationRequest):
 async def stats_pca(req: PcaRequest):
     validate_file_id(req.file_id)
     return run_pca(req)
+
+
+@router.post(
+    "/stats/ttest",
+    response_model=TTestResponse,
+    summary="T 检验工作台（独立 / 配对 / 单样本 + 非参数对照）",
+)
+async def stats_ttest(req: TTestRequest):
+    validate_file_id(req.file_id)
+    return run_ttest(req)
+
+
+@router.post(
+    "/stats/contingency",
+    response_model=ContingencyResponse,
+    summary="分类变量列联表检验（卡方 / Yates / Fisher / Cramér's V）",
+)
+async def stats_contingency(req: ContingencyRequest):
+    validate_file_id(req.file_id)
+    return run_contingency(req)
+
+
+@router.post(
+    "/stats/twoway",
+    response_model=TwoWayAnovaResponse,
+    summary="双因素方差分析与交互作用",
+)
+async def stats_twoway(req: TwoWayAnovaRequest):
+    validate_file_id(req.file_id)
+    return run_twoway_anova(req)
+
+
+@router.post(
+    "/stats/distribution",
+    response_model=DistributionResponse,
+    summary="分布、分位数、正态性与 Q-Q 诊断",
+)
+async def stats_distribution(req: DistributionRequest):
+    validate_file_id(req.file_id)
+    return run_distribution(req)
+
+
+@router.post(
+    "/stats/logistic",
+    response_model=LogisticResponse,
+    summary="二分类逻辑回归、OR 与 ROC/AUC",
+)
+async def stats_logistic(req: LogisticRequest):
+    validate_file_id(req.file_id)
+    return run_logistic(req)
+
+
+@router.post("/export/bundle", summary="一键打包清洗数据、报告与统计摘要 ZIP")
+async def export_bundle(req: ExportBundleRequest):
+    validate_file_id(req.file_id)
+    payload, filename = build_export_bundle(req)
+    encoded = quote(filename)
+    return Response(
+        content=payload,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="analysis_bundle.zip"; filename*=UTF-8\'\'{encoded}'
+            )
+        },
+    )
 
 
 @router.post("/report", summary="流式生成 AI 数据质量诊断与异常排查 Markdown 报告")

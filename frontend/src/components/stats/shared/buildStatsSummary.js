@@ -1,4 +1,4 @@
-// 将 Tab2 四个深度统计接口的最新结果压缩为精简摘要，供 Tab3 报告使用（剔除散点/矩阵等大数组）
+// 将 Tab2 九个统计接口的最新结果压缩为精简摘要，供 Tab3 报告使用（剔除散点/矩阵等大数组）
 
 function pickUnivariateFit(fit) {
   if (!fit) return null
@@ -174,6 +174,136 @@ function summarizePca(data) {
   }
 }
 
+function summarizeTTest(data) {
+  const testRecord = (item) => item && {
+    method: item.method,
+    statistic_name: item.statistic_name,
+    statistic: item.statistic,
+    df: item.df,
+    p_value: item.p_value,
+    mean_difference: item.mean_difference,
+    ci_low: item.ci_low,
+    ci_high: item.ci_high,
+    sig_label: item.sig_label,
+  }
+  return {
+    mode: data.mode,
+    alternative: data.alternative,
+    alpha: data.alpha,
+    group_col: data.group_col,
+    selected_groups: data.selected_groups || [],
+    metric: data.metric,
+    metric_a: data.metric_a,
+    metric_b: data.metric_b,
+    test_value: data.test_value,
+    recommended_parametric: data.recommended_parametric,
+    parametric: testRecord(data.parametric),
+    nonparametric: testRecord(data.nonparametric),
+    effect_sizes: data.effect_sizes || {},
+    warnings: data.warnings || [],
+    error_detail: data.error_detail,
+  }
+}
+
+function summarizeContingency(data) {
+  const testRecord = (item) => item && {
+    method: item.method,
+    statistic: item.statistic,
+    p_value: item.p_value,
+    dof: item.dof,
+    odds_ratio: item.odds_ratio,
+    sig_label: item.sig_label,
+  }
+  return {
+    row_col: data.row_col,
+    col_col: data.col_col,
+    n_obs: data.n_obs,
+    primary_test: testRecord(data.primary_test),
+    pearson: testRecord(data.pearson),
+    yates: testRecord(data.yates),
+    fisher: testRecord(data.fisher),
+    cramers_v: data.cramers_v,
+    min_expected: data.min_expected,
+    expected_lt5_ratio: data.expected_lt5_ratio,
+    warnings: data.warnings || [],
+    error_detail: data.error_detail,
+  }
+}
+
+function summarizeTwoWay(data) {
+  return {
+    factor_a: data.factor_a,
+    factor_b: data.factor_b,
+    metric: data.metric,
+    ss_type: data.ss_type,
+    anova: (data.anova || []).map((item) => ({
+      term: item.term,
+      label: item.label,
+      sum_sq: item.sum_sq,
+      df: item.df,
+      mean_sq: item.mean_sq,
+      f_stat: item.f_stat,
+      p_value: item.p_value,
+      sig_label: item.sig_label,
+      partial_eta_sq: item.partial_eta_sq,
+    })),
+    warnings: data.warnings || [],
+    error_detail: data.error_detail,
+  }
+}
+
+function summarizeDistribution(data) {
+  return {
+    results: (data.results || []).map((item) => ({
+      metric: item.metric,
+      n: item.n,
+      missing: item.missing,
+      mean: item.mean,
+      sd: item.sd,
+      skewness: item.skewness,
+      kurtosis: item.kurtosis,
+      min: item.min,
+      p5: item.p5,
+      p25: item.p25,
+      p50: item.p50,
+      p75: item.p75,
+      p95: item.p95,
+      max: item.max,
+      iqr: item.iqr,
+      normality: item.normality || null,
+      warnings: item.warnings || [],
+      error_detail: item.error_detail,
+    })),
+    warnings: data.warnings || [],
+    error_detail: data.error_detail,
+  }
+}
+
+function summarizeLogistic(data) {
+  return {
+    target_y: data.target_y,
+    feature_xs: data.feature_xs || [],
+    positive_label: data.positive_label,
+    negative_label: data.negative_label,
+    coefficients: (data.coefficients || []).map((item) => ({
+      variable: item.variable,
+      coef: item.coef,
+      std_err: item.std_err,
+      z_stat: item.z_stat,
+      p_value: item.p_value,
+      sig_label: item.sig_label,
+      odds_ratio: item.odds_ratio,
+      or_ci_low: item.or_ci_low,
+      or_ci_high: item.or_ci_high,
+    })),
+    model: data.model || null,
+    confusion_matrix: data.confusion_matrix || null,
+    metrics: data.metrics || null,
+    warnings: data.warnings || [],
+    error_detail: data.error_detail,
+  }
+}
+
 export function buildDeepStatsSummary(results) {
   if (!results) return null
   const summary = {}
@@ -181,12 +311,22 @@ export function buildDeepStatsSummary(results) {
   if (results.difference) summary.difference = summarizeDifference(results.difference)
   if (results.correlation) summary.correlation = summarizeCorrelation(results.correlation)
   if (results.pca) summary.pca = summarizePca(results.pca)
+  if (results.ttest) summary.ttest = summarizeTTest(results.ttest)
+  if (results.contingency) summary.contingency = summarizeContingency(results.contingency)
+  if (results.twoway) summary.twoway = summarizeTwoWay(results.twoway)
+  if (results.distribution) summary.distribution = summarizeDistribution(results.distribution)
+  if (results.logistic) summary.logistic = summarizeLogistic(results.logistic)
   if (!Object.keys(summary).length) return null
   const modes = Object.keys(summary).map((key) => ({
     regression: '回归与 R² 分析',
     difference: '组间差异与效应量',
     correlation: '深度相关性分析',
     pca: 'PCA 降维与载荷',
+    ttest: 'T 检验工作台',
+    contingency: '列联表与卡方',
+    twoway: '双因素 ANOVA',
+    distribution: '分布与正态诊断',
+    logistic: '二分类逻辑回归',
   })[key])
   return {
     generated_from: 'Tab2 专业统计分析工作台',

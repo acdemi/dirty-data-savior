@@ -143,6 +143,114 @@ def test_escape_md_inline_escapes_html_and_markdown_structure() -> None:
     )
 
 
+def test_rule_report_includes_five_new_stats_summaries_and_escapes_names(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    monkeypatch.setattr(reporter, "ENV_PATH", tmp_path / "missing.env")
+    malicious = "<img src=x onerror=alert(1)>"
+    request = ReportRequest(
+        filename="v7.csv",
+        stats_summary={
+            "included_modes": [
+                "T 检验工作台",
+                "列联表与卡方",
+                "双因素 ANOVA",
+                "分布与正态诊断",
+                "二分类逻辑回归",
+            ],
+            "ttest": {
+                "mode": "independent",
+                "alternative": "two-sided",
+                "metric": malicious,
+                "parametric": {
+                    "method": "Welch t",
+                    "statistic_name": "t",
+                    "statistic": 2.5,
+                    "p_value": 0.02,
+                },
+                "nonparametric": {
+                    "method": "Mann-Whitney",
+                    "statistic_name": "U",
+                    "statistic": 110,
+                    "p_value": 0.03,
+                },
+                "effect_sizes": {"cohen_d": 0.7, "hedges_g": 0.69},
+            },
+            "contingency": {
+                "row_col": malicious,
+                "col_col": "组别",
+                "n_obs": 100,
+                "primary_test": {
+                    "method": "Fisher",
+                    "statistic": 3.2,
+                    "p_value": 0.01,
+                },
+                "cramers_v": 0.3,
+                "min_expected": 4.5,
+            },
+            "twoway": {
+                "factor_a": malicious,
+                "factor_b": "处理",
+                "metric": "产率",
+                "ss_type": 2,
+                "terms": [
+                    {
+                        "term": "interaction",
+                        "label": "交互作用",
+                        "f_stat": 4.8,
+                        "p_value": 0.01,
+                        "partial_eta_sq": 0.12,
+                    }
+                ],
+            },
+            "distribution": {
+                "results": [
+                    {
+                        "metric": malicious,
+                        "n": 50,
+                        "missing": 0,
+                        "skewness": 0.2,
+                        "kurtosis": -0.1,
+                        "p5": 1.0,
+                        "p50": 2.0,
+                        "p95": 3.0,
+                        "normality": {"p_value": 0.08},
+                    }
+                ]
+            },
+            "logistic": {
+                "target_y": "结局",
+                "feature_xs": [malicious],
+                "positive_label": "阳性",
+                "model": {"n": 50, "pseudo_r2": 0.2},
+                "metrics": {"auc": 0.82, "accuracy": 0.78, "f1": 0.75},
+                "coefficients": [
+                    {
+                        "variable": malicious,
+                        "odds_ratio": 1.8,
+                        "or_ci_low": 1.1,
+                        "or_ci_high": 2.9,
+                        "p_value": 0.02,
+                    }
+                ],
+            },
+        },
+    )
+    output = asyncio.run(_collect(reporter.stream_diagnostic_report(request)))
+
+    assert "T 检验（independent" in output
+    assert "列联表检验" in output
+    assert "双因素 ANOVA" in output
+    assert "分布诊断" in output
+    assert "二分类逻辑回归" in output
+    assert "AUC = 0.8200" in output
+    assert "&lt;img" in output
+    assert "<img" not in output
+    assert "onerror=" not in output
+
+
 def test_report_with_key_injects_system_prompt_and_forwards_chunks(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,

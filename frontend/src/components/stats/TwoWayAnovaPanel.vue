@@ -154,8 +154,8 @@
 </template>
 
 <script setup>
-import axios from 'axios'
 import { computed, ref, watch } from 'vue'
+import { runTwoWayAnovaAnalysis } from '../../api/client.js'
 import StatsChartCard from './StatsChartCard.vue'
 import StatsTable from './StatsTable.vue'
 import {
@@ -197,7 +197,7 @@ const categoricalColumns = computed(() => {
   const seen = new Set()
   const columns = []
   for (const column of props.columnsInfo || []) {
-    if (column.suggested_role !== 'categorical' || !column.name) continue
+    if (!['categorical', 'group'].includes(column.suggested_role) || !column.name) continue
     if (seen.has(column.name)) continue
     seen.add(column.name)
     columns.push(column.name)
@@ -321,7 +321,7 @@ async function runAnalysis() {
   loading.value = true
   errorMsg.value = ''
   try {
-    const response = await axios.post('/api/stats/twoway', {
+    const response = await runTwoWayAnovaAnalysis({
       file_id: props.fileId,
       factor_a: factorA.value,
       factor_b: factorB.value,
@@ -330,13 +330,12 @@ async function runAnalysis() {
       group_col: props.groupCol || null,
       selected_groups: props.groups || [],
     })
-    result.value = response.data
-    emit('result', response.data)
+    result.value = response
+    emit('result', response)
   } catch (error) {
     result.value = null
     emit('result', null)
     errorMsg.value =
-      error?.response?.data?.detail ||
       error?.message ||
       '双因素 ANOVA 请求失败，请确认后端服务已启动'
   } finally {

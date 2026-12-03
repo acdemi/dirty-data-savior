@@ -150,4 +150,37 @@ export function runPcaAnalysis(payload) {
   return apiClient.post('/stats/pca', payload)
 }
 
+/** T 检验工作台：独立 / 配对 / 单样本。 */
+export function runTTestAnalysis(payload) {
+  return apiClient.post('/stats/ttest', payload)
+}
+
+/** 分类变量列联表检验。 */
+export function runContingencyAnalysis(payload) {
+  return apiClient.post('/stats/contingency', payload)
+}
+
+/** 双因素方差分析。 */
+export function runTwoWayAnovaAnalysis(payload) {
+  return apiClient.post('/stats/twoway', payload)
+}
+
+/** 分布、分位数、正态性与 Q-Q 诊断。 */
+export function runDistributionAnalysis(payload) {
+  return apiClient.post('/stats/distribution', payload)
+}
+
+/** 二分类逻辑回归。 */
+export function runLogisticAnalysis(payload) {
+  return apiClient.post('/stats/logistic', payload)
+}
+
+/** 一键打包清洗数据、报告与统计摘要。 */
+export function exportAnalysisBundle(payload) {
+  return apiClient.post('/export/bundle', payload, {
+    responseType: 'blob',
+    timeout: 120000,
+  })
+}
+
 export default apiClient

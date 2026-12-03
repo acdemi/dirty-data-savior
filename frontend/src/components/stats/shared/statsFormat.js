@@ -101,6 +101,31 @@ export function exportTableCsv(filename, columns, rows) {
   downloadCsv(filename, headers, body)
 }
 
+/** 生成可直接粘贴到 Excel 的 TSV。 */
+export function buildTableTsv(headers, rows) {
+  const normalize = (value) => String(value ?? '').replace(/[\t\r\n]+/g, ' ')
+  return [headers || [], ...(rows || [])]
+    .map((row) => (row || []).map(normalize).join('\t'))
+    .join('\r\n')
+}
+
+/** 生成 Markdown 三线表源码。 */
+export function buildMarkdownTable(headers, rows) {
+  const normalize = (value) =>
+    String(value ?? '')
+      .replace(/\r?\n/g, '<br>')
+      .replace(/\|/g, '\\|')
+  const safeHeaders = (headers || []).map(normalize)
+  const lines = [
+    `| ${safeHeaders.join(' | ')} |`,
+    `| ${safeHeaders.map(() => '---').join(' | ')} |`,
+  ]
+  for (const row of rows || []) {
+    lines.push(`| ${(row || []).map(normalize).join(' | ')} |`)
+  }
+  return lines.join('\n')
+}
+
 /** 文件名安全化（用于导出文件名） */
 export function safeFileName(name, fallback = 'stats') {
   const base = (name || fallback).replace(/\.[^/.]+$/, '')

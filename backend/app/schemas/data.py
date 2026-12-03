@@ -262,3 +262,17 @@ class ReportRequest(BaseModel):
         None,
         description="Tab2 专业统计分析工作台的深度统计结果精简摘要（回归 R²/VIF、ANOVA η²/Tukey 字母、相关性 Top 对、PCA 解释率与载荷）",
     )
+
+
+class ExportBundleRequest(BaseModel):
+    """一键分析包导出请求。"""
+
+    file_id: str = Field(..., description="已上传文件的唯一 ID")
+    filename: str = Field("dataset.csv", description="用户可见的原始文件名")
+    report_markdown: Optional[str] = Field(None, description="已生成的分析报告 Markdown")
+    stats_summary: Optional[Dict[str, Any]] = Field(
+        None, description="Tab2 九类统计分析的精简摘要"
+    )
+    cleaning_logs: List[str] = Field(
+        default_factory=list, description="清洗审计日志；仅作为文本写入分析包"
+    )
