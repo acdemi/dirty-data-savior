@@ -143,9 +143,9 @@
 - 审计机 Python 3.12.7（Anaconda，依赖全局安装：fastapi 0.165.0 / pandas 2.3.0 / scipy 1.15.1 / statsmodels 0.14.4 / sklearn 1.6.1），Node 26.8.2；`backend/.venv` 与 `backend/.env` 均不存在，因此报告链路实测走的是「演示模式」与「构造 key」两条路径。
 - 宿主限制（非项目缺陷）：esbuild 在系统 `%TEMP%` 下删除临时文件被拒（需把 TEMP 指到工作区才能构建）；python 子进程写系统临时目录报 `PermissionError [WinError 5]`。
 
-## 11. 处置状态（v0.5.1 回填）
+## 11. 处置状态（v0.5.1 回填，v0.6.0 更新）
 
-状态口径：✅ 已修；⏸ 延后（部分完成也归入此项，并在备注中说明）；❎ 不修。提交 SHA 均从本地 Git 历史核实，测试名称均对应当前测试文件。延后的 P2 项统一进入 `docs/ROADMAP_V0.5.1.md` §7。
+状态口径：✅ 已修；⏸ 延后（部分完成也归入此项，并在备注中说明）；❎ 不修。提交 SHA 均从本地 Git 历史核实，测试名称均对应当前测试文件。v0.6.0 已关闭与科研精度直接相关、或可在同一图表生命周期修复的 P2；仍未处理的 P2 继续保留延后状态。
 
 | 编号 | 标题 | 状态 | 修复提交 | 回归测试（文件::用例） | 备注 |
 |---|---|---|---|---|---|
@@ -162,14 +162,14 @@
 | P1-8 | 报告 Markdown 未经消毒直接进入 `v-html` | ✅ 已修 | `2a06a64` | `backend/tests/test_reporter.py::test_rule_report_escapes_user_controlled_markdown`；`frontend/src/utils/__tests__/renderMarkdown.spec.js` | 后端转义用户可控文本，前端 DOMPurify 消毒 Markdown HTML |
 | P1-9 | 切换 Sheet 后旧统计结果串台 | ✅ 已修 | `b9dd263` | `frontend/src/components/stats/__tests__/datasetReset.spec.js::clears group selection, panel results, and upstream badges when datasetKey changes` | `datasetKey` 包含 Sheet 身份；旧请求响应与面板状态均失效 |
 | P2-1 | `check-sfc.mjs` 孤立且编译器为传递依赖 | ⏸ 延后 | `e910ab0` | `frontend/scripts/check-sfc.mjs` | `check:sfc` 已接入 `verify`/CI；`@vue/compiler-sfc` 仍未显式声明，列入 §7 |
-| P2-2 | 折叠态导出可能得到空白图 | ⏸ 延后 | — | — | 本轮未处理，列入 §7 |
-| P2-3 | 缺少 `ResizeObserver` 自动重排 | ⏸ 延后 | — | — | 本轮未处理，列入 §7 |
+| P2-2 | 折叠态导出可能得到空白图 | ✅ 已修 | `2a12c99` | `frontend/src/components/stats/__tests__/v1Precision.spec.js::expands a collapsed chart and exports a rendered PNG` | 导出前临时展开并等待 `nextTick`/动画帧与 `resize`，确保容器具备非零尺寸后再取 PNG |
+| P2-3 | 缺少 `ResizeObserver` 自动重排 | ✅ 已修 | `2a12c99` | `frontend/src/components/stats/__tests__/v1Precision.spec.js::expands a collapsed chart and exports a rendered PNG` | `StatsChartCard.vue` 监听父容器尺寸变化并触发 `chart.resize()`；既有 window resize 监听保留 |
 | P2-4 | 流式报告每次增量全文重解析 | ⏸ 延后 | — | — | 不影响安全边界，列入 §7 |
 | P2-5 | “已选 0 / N 组”等于全部分组的语义陷阱 | ⏸ 延后 | — | — | 本轮未处理，列入 §7 |
 | P2-6 | 子面板清空后未同步父级徽章/摘要 | ✅ 已修 | `b9dd263` | `frontend/src/components/stats/__tests__/datasetReset.spec.js::clears group selection, panel results, and upstream badges when datasetKey changes` | Sheet 切换时四个子面板发出 `null` 并清理父级汇总 |
 | P2-7 | `/api/analyze` 静默丢弃检验且无告警通道 | ✅ 已修 | `8268954` | `backend/tests/test_stats_difference.py::test_control_group_fdr_only_counts_and_adjusts_executed_comparisons`；`backend/tests/test_sanitize_and_analyzer.py::test_default_analysis_api_keeps_unestimable_correlations_null` | 新增 `warnings`，覆盖样本不足、零方差和相关系数无法估计等路径 |
-| P2-8 | n=1 组的标准差写成 0.0 | ⏸ 延后 | — | — | 本轮未处理，列入 §7 |
-| P2-9 | 数值分组列回显 `1.0` 而回传 `1` 导致 400 | ⏸ 延后 | — | — | 本轮未处理，列入 §7 |
-| P2-10 | PCA 保留零方差列产生伪主成分 | ⏸ 延后 | — | — | 本轮未处理，列入 §7 |
+| P2-8 | n=1 组的标准差写成 0.0 | ✅ 已修 | `2a12c99` | `backend/tests/test_stats_difference.py::test_group_descriptives_return_null_sd_for_singleton` | 单例组 `sd`/`se` 返回 `null`，跳过比较的 warning 明确包含 `n<2` |
+| P2-9 | 数值分组列回显 `1.0` 而回传 `1` 导致 400 | ✅ 已修 | `2a12c99` | `backend/tests/test_stats_difference.py::test_group_filter_normalizes_integer_float_labels`；`backend/tests/test_stats_difference.py::test_difference_api_accepts_integer_string_groups` | 整数值浮点分组标签规范化为字符串整数；真实 API 传 `["1","2"]` 返回 200 |
+| P2-10 | PCA 保留零方差列产生伪主成分 | ✅ 已修 | `2a12c99` | `backend/tests/test_stats_correlation_pca.py::test_pca_handles_nan_and_constant_column_without_nonfinite_output` | 估计前剔除零方差列并返回列名 warning；不再输出 `eigenvalue=0` 的伪主成分 |
 | P2-11 | 无对照组事后比较为空且重复因子静默去重 | ⏸ 延后 | `8268954` | — | R1 已为样本不足比较补充 warning；对照组结构和重复因子去重仍待 §7 处理 |
 | P2-12 | 依赖、CORS、上传、事件循环与镜像工程债 | ⏸ 延后 | `3c6294c`；`7a37b5a` | `backend/tests/test_config.py`；`backend/tests/test_hardening.py`；`backend/tests/test_storage.py` | 已补锁文件、上传上限、可配置 CORS、TTL、file_id 校验和格式化去重；同步 pandas/scipy 线程池与镜像 HEALTHCHECK/非 root 等仍待 §7 |
