@@ -1,385 +1,185 @@
 <template>
-  <div class="min-h-screen bg-slate-50 text-slate-800 flex flex-col">
-    <!-- 顶部固定导航栏 + 三步 Tab 切换器 -->
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-2xs">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <!-- 第一层：品牌标题 + 居中三步 Tab 导航 + 后端状态 -->
-        <div class="min-h-16 py-2 flex flex-wrap items-center justify-between gap-4">
-          <!-- 左侧品牌 Logo -->
-          <div class="flex items-center space-x-3">
-            <div class="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold text-lg shadow-sm">
-              D
-            </div>
-            <div>
-              <h1 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2">
-                <span>脏数据一键救星</span>
-                <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 border border-blue-200">
-                  v1.2 Tab Workbench
-                </span>
-              </h1>
-              <p class="text-[11px] text-slate-500 hidden sm:block">
-                Dirty Data Savior · 数据接入清洗 → 专业统计分析工作台 → AI 诊断报告
-              </p>
-            </div>
+  <div class="app-canvas min-h-screen text-slate-800 flex flex-col">
+    <!-- 单行科研工作台 Topbar：始终固定为 56px，不在页面内重复步骤导航。 -->
+    <header class="sticky top-0 z-40 h-14 border-b border-slate-200/90 bg-white/95 shadow-[0_1px_2px_rgba(15,23,42,0.04)] backdrop-blur">
+      <div class="mx-auto flex h-14 max-w-[1600px] items-center gap-3 px-4 sm:px-6 lg:px-8">
+        <button
+          type="button"
+          data-testid="brand-home"
+          @click="switchTab('ingest')"
+          class="flex shrink-0 items-center gap-2.5 rounded-lg text-left"
+          aria-label="返回数据接入与清洗"
+        >
+          <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-700 text-sm font-bold text-white shadow-sm">D</span>
+          <span class="hidden sm:block">
+            <span class="block text-sm font-bold tracking-tight text-slate-900">Dirty Data Savior</span>
+            <span class="block text-[10px] font-medium tracking-[0.12em] text-slate-400">RESEARCH WORKBENCH</span>
+          </span>
+        </button>
+
+        <nav class="mx-auto flex min-w-0 items-center rounded-lg border border-slate-200 bg-slate-50/90 p-0.5" aria-label="工作台步骤">
+          <button
+            type="button"
+            @click="switchTab('ingest')"
+            class="flex h-9 items-center gap-1.5 rounded-md px-2.5 text-[11px] font-semibold transition sm:px-3 sm:text-xs"
+            :class="activeTab === 'ingest' ? 'bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200' : 'text-slate-500 hover:text-slate-900'"
+          >
+            <span class="flex h-5 w-5 items-center justify-center rounded-full text-[10px]" :class="activeTab === 'ingest' ? 'bg-indigo-700 text-white' : uploadData ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'">
+              {{ uploadData && activeTab !== 'ingest' ? '✓' : '1' }}
+            </span>
+            <span>数据接入与清洗</span>
+          </button>
+          <span class="px-0.5 text-[10px] text-slate-300" aria-hidden="true">/</span>
+          <button
+            type="button"
+            :disabled="!fileId"
+            @click="switchTab('analyze')"
+            class="flex h-9 items-center gap-1.5 rounded-md px-2.5 text-[11px] font-semibold transition sm:px-3 sm:text-xs"
+            :class="activeTab === 'analyze' ? 'bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200' : fileId ? 'text-slate-500 hover:text-slate-900' : 'cursor-not-allowed text-slate-300'"
+          >
+            <span class="flex h-5 w-5 items-center justify-center rounded-full text-[10px]" :class="activeTab === 'analyze' ? 'bg-indigo-700 text-white' : statsResults ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'">
+              {{ statsResults && activeTab !== 'analyze' ? '✓' : '2' }}
+            </span>
+            <span>专业统计分析工作台</span>
+          </button>
+          <span class="px-0.5 text-[10px] text-slate-300" aria-hidden="true">/</span>
+          <button
+            type="button"
+            :disabled="!fileId"
+            @click="switchTab('report')"
+            class="flex h-9 items-center gap-1.5 rounded-md px-2.5 text-[11px] font-semibold transition sm:px-3 sm:text-xs"
+            :class="activeTab === 'report' ? 'bg-white text-violet-700 shadow-sm ring-1 ring-slate-200' : fileId ? 'text-slate-500 hover:text-slate-900' : 'cursor-not-allowed text-slate-300'"
+          >
+            <span class="flex h-5 w-5 items-center justify-center rounded-full bg-slate-200 text-[10px] text-slate-600" :class="activeTab === 'report' ? 'bg-violet-700 text-white' : ''">3</span>
+            <span>AI 诊断报告</span>
+          </button>
+        </nav>
+
+        <div class="ml-auto flex shrink-0 items-center gap-2 text-[11px]">
+          <div v-if="uploadData" class="hidden min-w-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 lg:flex">
+            <span class="max-w-36 truncate font-semibold text-slate-700" :title="uploadData.filename">{{ uploadData.filename }}</span>
+            <select
+              v-if="uploadData.sheet_names && uploadData.sheet_names.length > 1"
+              :value="uploadData.active_sheet"
+              :disabled="switchingSheet"
+              @change="onSheetChange($event.target.value)"
+              class="max-w-24 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700"
+              aria-label="切换当前工作表"
+            >
+              <option v-for="sheetName in uploadData.sheet_names" :key="sheetName" :value="sheetName">{{ sheetName }}</option>
+            </select>
+            <span class="tabular-nums text-slate-400">{{ uploadData.rows }}行</span>
           </div>
-
-          <!-- 中间：三步 Tab 工作台导航条 -->
-          <nav class="flex items-center bg-slate-100/90 p-1 rounded-xl border border-slate-200">
-            <!-- Tab 1 -->
-            <button
-              type="button"
-              @click="switchTab('ingest')"
-              class="flex items-center space-x-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer"
-              :class="
-                activeTab === 'ingest'
-                  ? 'bg-white text-blue-600 shadow-xs border border-slate-200/80'
-                  : 'text-slate-600 hover:text-slate-900'
-              "
-            >
-              <span
-                class="w-5 h-5 rounded-full text-xs flex items-center justify-center font-bold"
-                :class="
-                  activeTab === 'ingest'
-                    ? 'bg-blue-600 text-white'
-                    : uploadData
-                      ? 'bg-emerald-500 text-white'
-                      : 'bg-slate-300 text-slate-700'
-                "
-              >
-                {{ uploadData && activeTab !== 'ingest' ? '✓' : '1' }}
-              </span>
-              <span>数据接入与清洗</span>
-            </button>
-
-            <span class="text-slate-300 px-1 select-none">→</span>
-
-            <!-- Tab 2 -->
-            <button
-              type="button"
-              :disabled="!fileId"
-              @click="switchTab('analyze')"
-              :title="!fileId ? '请先在第一步上传或加载示例数据' : '进入专业统计分析工作台'"
-              class="flex items-center space-x-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition"
-              :class="[
-                !fileId
-                  ? 'text-slate-400 cursor-not-allowed opacity-60'
-                  : activeTab === 'analyze'
-                    ? 'bg-white text-indigo-600 shadow-xs border border-slate-200/80 cursor-pointer'
-                    : 'text-slate-600 hover:text-slate-900 cursor-pointer'
-              ]"
-            >
-              <span
-                class="w-5 h-5 rounded-full text-xs flex items-center justify-center font-bold"
-                :class="
-                  !fileId
-                    ? 'bg-slate-200 text-slate-400'
-                    : activeTab === 'analyze'
-                      ? 'bg-indigo-600 text-white'
-                      : statsResults
-                        ? 'bg-emerald-500 text-white'
-                        : 'bg-slate-300 text-slate-700'
-                "
-              >
-                {{ statsResults && activeTab !== 'analyze' ? '✓' : '2' }}
-              </span>
-              <span>专业统计分析工作台</span>
-            </button>
-
-            <span class="text-slate-300 px-1 select-none">→</span>
-
-            <!-- Tab 3 -->
-            <button
-              type="button"
-              :disabled="!fileId"
-              @click="switchTab('report')"
-              :title="!fileId ? '请先在第一步上传或加载示例数据' : '进入 AI 流式诊断报告'"
-              class="flex items-center space-x-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition"
-              :class="[
-                !fileId
-                  ? 'text-slate-400 cursor-not-allowed opacity-60'
-                  : activeTab === 'report'
-                    ? 'bg-white text-violet-600 shadow-xs border border-slate-200/80 cursor-pointer'
-                    : 'text-slate-600 hover:text-slate-900 cursor-pointer'
-              ]"
-            >
-              <span
-                class="w-5 h-5 rounded-full text-xs flex items-center justify-center font-bold"
-                :class="
-                  !fileId
-                    ? 'bg-slate-200 text-slate-400'
-                    : activeTab === 'report'
-                      ? 'bg-violet-600 text-white'
-                      : 'bg-slate-300 text-slate-700'
-                "
-              >
-                3
-              </span>
-              <span>AI 诊断报告</span>
-            </button>
-          </nav>
-
-          <!-- 右侧：当前激活文件状态 + 后端在线指示器 -->
-          <div class="flex items-center space-x-3 text-xs">
-            <div
-              v-if="uploadData"
-              class="hidden xl:flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200"
-            >
-              <span class="font-semibold truncate max-w-36" :title="uploadData.filename">
-                {{ uploadData.filename }}
-              </span>
-              <span class="text-slate-400">·</span>
-              <span class="text-slate-500">{{ uploadData.rows }}行</span>
-            </div>
-
-            <div class="flex items-center space-x-1.5">
-              <span
-                class="w-2.5 h-2.5 rounded-full"
-                :class="backendOnline ? 'bg-emerald-500' : 'bg-amber-500 animate-pulse'"
-              ></span>
-              <span class="text-slate-600 font-medium">
-                {{ backendOnline ? '后端在线' : '连接后端...' }}
-              </span>
-            </div>
-          </div>
+          <span class="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-500">
+            <span class="h-2 w-2 rounded-full" :class="backendOnline ? 'bg-emerald-500' : 'bg-amber-500 animate-pulse'"></span>
+            <span class="hidden md:inline">{{ backendOnline ? '在线' : '连接中' }}</span>
+          </span>
         </div>
       </div>
     </header>
 
     <!-- 主体内容区：三大步骤 Tab 容器（使用 v-show 保持所有子组件状态与已渲染图表持久化） -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <main class="flex-1 w-full">
       <!-- ==================== TAB 1：数据接入与清洗 ==================== -->
-      <div v-show="activeTab === 'ingest'" class="space-y-8">
-        <!-- 1. 文件拖拽上传区 + 内置示例数据一键加载 -->
-        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
-          <div
-            class="relative border-2 border-dashed rounded-xl p-8 sm:p-10 text-center transition-all duration-200 cursor-pointer"
-            :class="[
-              isDragging
-                ? 'border-blue-500 bg-blue-50/60'
-                : 'border-slate-300 hover:border-blue-400 hover:bg-slate-50/70',
-              loading ? 'pointer-events-none opacity-60' : ''
-            ]"
-            @click="triggerFileSelect"
-            @dragover.prevent="onDragOver"
-            @dragleave.prevent="onDragLeave"
-            @drop.prevent="onDrop"
-          >
-            <input
-              ref="fileInputRef"
-              type="file"
-              accept=".csv,.xlsx"
-              class="hidden"
-              @change="onFileChange"
-            />
-
-            <div class="mx-auto w-14 h-14 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center mb-4">
-              <svg v-if="!loading" xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-              </svg>
-              <svg v-else class="animate-spin h-7 w-7 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
-              </svg>
-            </div>
-
-            <h2 class="text-base sm:text-lg font-semibold text-slate-800">
-              {{ loading ? '正在解析表结构并执行数据全身体检...' : '点击选择文件，或将文件拖拽至此处上传' }}
-            </h2>
-            <p class="mt-1.5 text-xs sm:text-sm text-slate-500">
-              支持 <span class="font-medium text-slate-700">.csv</span>（自动兼容 UTF-8 / UTF-8-BOM / GBK）与
-              <span class="font-medium text-slate-700">.xlsx</span>（自动展开合并单元格、剔除空白分隔行/列、识别无表头分组列）
-            </p>
-
-            <!-- 上传进度条 -->
-            <div v-if="loading" class="max-w-md mx-auto mt-5">
-              <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
-                <div
-                  class="h-full bg-blue-600 transition-all duration-200"
-                  :style="{ width: `${uploadProgress}%` }"
-                ></div>
+      <div v-show="activeTab === 'ingest'" class="mx-auto w-full max-w-[1440px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+        <!-- 1. 未上传时的科研工作台欢迎区；上传后由紧凑文件栏替代，避免长期占用首屏。 -->
+        <section v-if="!uploadData" class="surface-card overflow-hidden">
+          <div class="grid min-h-[440px] lg:grid-cols-[minmax(0,1fr)_420px]">
+            <div class="flex flex-col justify-center border-b border-slate-100 px-7 py-10 lg:border-b-0 lg:border-r lg:px-10">
+              <span class="mb-4 w-fit rounded-full border border-indigo-100 bg-indigo-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-700">Research-grade analysis</span>
+              <h2 class="max-w-xl text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">从原始脏表到可发表结果，一条清晰工作流。</h2>
+              <p class="mt-3 max-w-xl text-sm leading-6 text-slate-500">自动识别编码、缺失值与字段角色；在统一科研画布中完成检验、图表和论文级诊断报告。</p>
+              <div class="mt-7 grid gap-3 sm:grid-cols-2">
+                <button type="button" :disabled="loading" @click="handleLoadSample('sensor_logs_dirty.csv')" class="group rounded-xl border border-slate-200 bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-lg disabled:opacity-50">
+                  <span class="mb-2 inline-flex rounded-md bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700">时序脏数据 · GBK</span>
+                  <span class="block text-sm font-semibold text-slate-800">传感器日志</span>
+                  <span class="mt-1 block text-xs leading-5 text-slate-500">含离群值、混合编码与缺失，适合验证完整清洗链路。</span>
+                </button>
+                <button type="button" :disabled="loading" @click="handleLoadSample('experiment_groups_dirty.csv')" class="group rounded-xl border border-slate-200 bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-lg disabled:opacity-50">
+                  <span class="mb-2 inline-flex rounded-md bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">分组对照 · 显著差异</span>
+                  <span class="block text-sm font-semibold text-slate-800">处理组实验</span>
+                  <span class="mt-1 block text-xs leading-5 text-slate-500">含重复样本、缺失值与异常值，可直接体验 9 个统计面板。</span>
+                </button>
               </div>
-              <p class="text-xs text-blue-600 mt-1.5 font-medium">已完成 {{ uploadProgress }}%</p>
             </div>
-          </div>
-
-          <!-- 一键体验内置脏数据快捷区 -->
-          <div class="mt-5 pt-5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div class="flex items-center space-x-2 text-xs text-slate-500">
-              <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-amber-50 text-amber-600 font-bold">
-                ★
-              </span>
-              <span>手头没有测试文件？点击右侧按钮一键加载内置真实脏数据：</span>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                :disabled="loading"
-                @click="handleLoadSample('sensor_logs_dirty.csv')"
-                class="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-600 hover:text-white border border-blue-200 text-xs font-semibold transition cursor-pointer disabled:opacity-50 shadow-2xs"
+            <div class="flex items-center p-6 sm:p-8">
+              <div
+                class="group relative flex min-h-72 w-full cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 text-center transition"
+                :class="isDragging ? 'border-indigo-500 bg-indigo-50/70' : 'border-slate-300 bg-slate-50/60 hover:border-indigo-400 hover:bg-indigo-50/40'"
+                @click="triggerFileSelect"
+                @dragover.prevent="onDragOver"
+                @dragleave.prevent="onDragLeave"
+                @drop.prevent="onDrop"
               >
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
-                </svg>
-                <span>加载示例 1：传感器时序脏数据（GBK / 含离群值）</span>
-              </button>
-
-              <button
-                type="button"
-                :disabled="loading"
-                @click="handleLoadSample('experiment_groups_dirty.csv')"
-                class="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-600 hover:text-white border border-indigo-200 text-xs font-semibold transition cursor-pointer disabled:opacity-50 shadow-2xs"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
-                </svg>
-                <span>加载示例 2：分组对照实验表（含缺失值 / 显著差异）</span>
-              </button>
+                <input ref="fileInputRef" type="file" accept=".csv,.xlsx" class="hidden" @change="onFileChange" />
+                <span class="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200">
+                  <svg v-if="!loading" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0L8 8m4-4 4 4M5 14v4a2 2 0 002 2h10a2 2 0 002-2v-4" /></svg>
+                  <span v-else class="h-6 w-6 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-700"></span>
+                </span>
+                <h3 class="text-sm font-bold text-slate-800">{{ loading ? '正在解析并体检…' : '拖入数据，或点击选择文件' }}</h3>
+                <p class="mt-2 text-xs leading-5 text-slate-500">CSV 自动兼容 UTF-8 / UTF-8-BOM / GBK<br />XLSX 支持多 Sheet、合并单元格与无表头分组</p>
+                <div v-if="loading" class="mt-5 w-56">
+                  <div class="h-1.5 overflow-hidden rounded-full bg-slate-200"><div class="h-full bg-indigo-600 transition-all" :style="{ width: `${uploadProgress}%` }"></div></div>
+                  <p class="mt-1.5 text-[10px] font-semibold text-indigo-700">{{ uploadProgress }}%</p>
+                </div>
+              </div>
             </div>
-          </div>
-
-          <!-- 错误提示横幅 -->
-          <div
-            v-if="errorMsg"
-            class="mt-4 p-4 rounded-xl bg-red-50 border border-red-200 flex items-start justify-between text-red-700 text-sm"
-          >
-            <div class="flex items-center space-x-2.5">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-red-500 shrink-0" viewBox="0 0 20 20" fill="currentColor">
-                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
-              </svg>
-              <span>{{ errorMsg }}</span>
-            </div>
-            <button @click="errorMsg = ''" class="text-red-400 hover:text-red-600 text-xs font-medium ml-4">
-              关闭
-            </button>
           </div>
         </section>
 
+        <div v-if="errorMsg" class="flex items-start justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <span>{{ errorMsg }}</span>
+          <button @click="errorMsg = ''" class="ml-4 text-xs font-semibold text-rose-500 hover:text-rose-700">关闭</button>
+        </div>
+
         <!-- 2. 体检看板与清洗面板 -->
         <template v-if="uploadData">
-          <!-- 文件元信息条 + 多 Sheet 切换下拉框 + 醒目的“下一步：进入统计与绘图 →”按钮 -->
-          <div class="bg-white rounded-xl border border-slate-200 px-5 py-4 flex flex-wrap items-center justify-between gap-4 shadow-sm">
-            <div class="flex items-center space-x-3">
-              <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-blue-50 text-blue-600 font-semibold text-sm">
-                表
-              </span>
-              <div>
-                <div class="text-sm font-semibold text-slate-900 flex flex-wrap items-center gap-2">
-                  <span>{{ uploadData.filename }}</span>
-                  <span class="text-xs font-normal px-2 py-0.5 rounded bg-slate-100 text-slate-600">
-                    编码/引擎: {{ uploadData.encoding || 'N/A' }}
-                  </span>
-                  <span
-                    v-if="isReportClean"
-                    class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200"
-                  >
-                    ✓ 0 缺失 · 0 重复（可免清洗直达分析）
-                  </span>
-                </div>
-                <div class="text-xs text-slate-400 font-mono mt-0.5">
-                  file_id: {{ uploadData.file_id }}
-                </div>
+          <div class="surface-card flex flex-wrap items-center gap-3 px-4 py-3">
+            <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-xs font-bold text-indigo-700">表</span>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="truncate text-sm font-bold text-slate-900">{{ uploadData.filename }}</span>
+                <span class="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500">{{ uploadData.encoding || 'N/A' }}</span>
+                <span v-if="isReportClean" class="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">完整性已通过</span>
               </div>
+              <div class="mt-0.5 truncate font-mono text-[10px] text-slate-400">ID {{ uploadData.file_id }}</div>
             </div>
-
-            <div class="flex flex-wrap items-center gap-3">
-              <!-- 多 Sheet 切换器 -->
-              <div
-                v-if="uploadData.sheet_names && uploadData.sheet_names.length > 1"
-                class="flex items-center space-x-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200"
-              >
-                <span class="text-xs font-semibold text-slate-600">工作表 (Sheet):</span>
-                <select
-                  :value="uploadData.active_sheet"
-                  :disabled="switchingSheet"
-                  @change="onSheetChange($event.target.value)"
-                  class="text-xs font-semibold text-blue-700 bg-white border border-slate-300 rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option v-for="sName in uploadData.sheet_names" :key="sName" :value="sName">
-                    {{ sName }}
-                  </option>
-                </select>
-                <span v-if="switchingSheet" class="text-xs text-blue-600 animate-pulse">切换中...</span>
-              </div>
-
-              <button
-                type="button"
-                @click="triggerFileSelect"
-                class="px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition cursor-pointer"
-              >
-                更换文件
-              </button>
-
-              <!-- 醒目的下一步引导按钮 -->
-              <button
-                type="button"
-                @click="switchTab('analyze')"
-                class="inline-flex items-center space-x-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white hover:from-indigo-700 hover:to-blue-700 transition shadow-sm cursor-pointer"
-              >
-                <span>下一步：进入统计与绘图 →</span>
-              </button>
+            <div v-if="uploadData.sheet_names && uploadData.sheet_names.length > 1" class="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+              <span class="text-[10px] font-semibold text-slate-500">Sheet</span>
+              <select :value="uploadData.active_sheet" :disabled="switchingSheet" @change="onSheetChange($event.target.value)" class="bg-transparent text-xs font-semibold text-indigo-700 outline-none">
+                <option v-for="sheetName in uploadData.sheet_names" :key="sheetName" :value="sheetName">{{ sheetName }}</option>
+              </select>
             </div>
+            <button type="button" @click="triggerFileSelect" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700">更换文件</button>
           </div>
 
-          <!-- 核心指标统计卡片 -->
-          <section class="grid grid-cols-1 sm:grid-cols-3 gap-5">
-            <!-- 总行数 -->
-            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex items-center justify-between">
-              <div>
-                <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">有效总行数 (Rows)</p>
-                <p class="mt-2 text-3xl font-bold text-slate-900">{{ uploadData.rows.toLocaleString() }}</p>
-                <p class="mt-1 text-xs text-slate-400">已自动展开合并单元格并剔除空分隔行</p>
+          <section class="surface-card overflow-hidden" aria-label="体检 KPI">
+            <div class="grid grid-cols-2 divide-x divide-y divide-slate-100 sm:grid-cols-5 sm:divide-y-0">
+              <div class="px-4 py-3">
+                <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">有效行数</p>
+                <p class="tabular-nums mt-1 text-xl font-bold text-slate-900">{{ uploadData.rows.toLocaleString() }}</p>
               </div>
-              <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16" />
-                </svg>
+              <div class="px-4 py-3">
+                <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">有效列数</p>
+                <p class="tabular-nums mt-1 text-xl font-bold text-slate-900">{{ uploadData.cols.toLocaleString() }}</p>
               </div>
-            </div>
-
-            <!-- 总列数 -->
-            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex items-center justify-between">
-              <div>
-                <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">有效总列数 (Columns)</p>
-                <p class="mt-2 text-3xl font-bold text-slate-900">{{ uploadData.cols.toLocaleString() }}</p>
-                <p class="mt-1 text-xs text-slate-400">
-                  存在缺失的列: {{ missingColsCount }} 列 · 识别分组列: {{ Object.keys(uploadData.group_candidates || {}).length }} 列
-                </p>
+              <div class="px-4 py-3">
+                <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">缺失字段</p>
+                <p class="tabular-nums mt-1 text-xl font-bold" :class="missingColsCount ? 'text-amber-600' : 'text-emerald-600'">{{ missingColsCount.toLocaleString() }}</p>
               </div>
-              <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7" />
-                </svg>
+              <div class="px-4 py-3">
+                <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">重复行</p>
+                <p class="tabular-nums mt-1 text-xl font-bold" :class="uploadData.duplicate_rows ? 'text-amber-600' : 'text-emerald-600'">{{ uploadData.duplicate_rows.toLocaleString() }}</p>
               </div>
-            </div>
-
-            <!-- 重复行数 -->
-            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex items-center justify-between">
-              <div>
-                <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">原始重复行数 (Duplicates)</p>
-                <p
-                  class="mt-2 text-3xl font-bold"
-                  :class="uploadData.duplicate_rows > 0 ? 'text-amber-600' : 'text-emerald-600'"
-                >
-                  {{ uploadData.duplicate_rows.toLocaleString() }}
-                </p>
-                <p class="mt-1 text-xs text-slate-400">
-                  {{ uploadData.duplicate_rows > 0 ? `占比 ${((uploadData.duplicate_rows / Math.max(uploadData.rows, 1)) * 100).toFixed(2)}%` : '未发现完全重复行' }}
-                </p>
-              </div>
-              <div
-                class="w-12 h-12 rounded-xl flex items-center justify-center"
-                :class="uploadData.duplicate_rows > 0 ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600'"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                </svg>
+              <div class="col-span-2 px-4 py-3 sm:col-span-1">
+                <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">编码 / 引擎</p>
+                <p class="mt-1 truncate text-xs font-semibold text-slate-700">{{ uploadData.encoding || '自动识别' }}</p>
               </div>
             </div>
           </section>
 
           <!-- 各列字段缺失情况与角色推断体检表 -->
-          <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <section class="surface-card overflow-hidden">
             <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
               <div>
                 <h3 class="text-base font-bold text-slate-900">字段体检详情（角色推断、缺失率与数据类型）</h3>
@@ -390,17 +190,17 @@
               </span>
             </div>
 
-            <div class="overflow-x-auto">
-              <table class="w-full text-left border-collapse text-sm">
+            <div class="table-scroll-shell">
+              <table class="academic-table text-sm">
                 <thead>
-                  <tr class="bg-slate-50/80 text-slate-500 text-xs uppercase border-b border-slate-200">
-                    <th class="py-3 px-5 font-semibold">#</th>
-                    <th class="py-3 px-5 font-semibold">列名称 (Column)</th>
-                    <th class="py-3 px-5 font-semibold">智能推断角色 (Role)</th>
-                    <th class="py-3 px-5 font-semibold">物理类型 (Dtype)</th>
-                    <th class="py-3 px-5 font-semibold">缺失值数量</th>
-                    <th class="py-3 px-5 font-semibold w-56">缺失率 (Missing Rate)</th>
-                    <th class="py-3 px-5 font-semibold">健康状态</th>
+                  <tr>
+                    <th>#</th>
+                    <th>列名称 (Column)</th>
+                    <th>智能推断角色 (Role)</th>
+                    <th>物理类型 (Dtype)</th>
+                    <th>缺失值数量</th>
+                    <th class="w-56">缺失率 (Missing Rate)</th>
+                    <th>健康状态</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -409,9 +209,9 @@
                     :key="col.name"
                     class="hover:bg-slate-50/80 transition"
                   >
-                    <td class="py-3.5 px-5 text-slate-400 font-mono text-xs">{{ idx + 1 }}</td>
-                    <td class="py-3.5 px-5 font-semibold text-slate-800">{{ col.name }}</td>
-                    <td class="py-3.5 px-5">
+                    <td class="tabular-nums font-mono text-xs text-slate-400">{{ idx + 1 }}</td>
+                    <td class="font-semibold text-slate-800">{{ col.name }}</td>
+                    <td>
                       <span
                         v-if="col.suggested_role === 'group'"
                         class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200"
@@ -443,15 +243,15 @@
                         文本列
                       </span>
                     </td>
-                    <td class="py-3.5 px-5">
+                    <td>
                       <span class="px-2 py-0.5 text-xs font-mono rounded bg-slate-100 text-slate-700 border border-slate-200">
                         {{ col.dtype }}
                       </span>
                     </td>
-                    <td class="py-3.5 px-5 font-mono" :class="col.missing_count > 0 ? 'text-amber-600 font-semibold' : 'text-slate-600'">
+                    <td class="tabular-nums font-mono" :class="col.missing_count > 0 ? 'text-amber-600 font-semibold' : 'text-slate-600'">
                       {{ col.missing_count.toLocaleString() }}
                     </td>
-                    <td class="py-3.5 px-5">
+                    <td>
                       <div class="flex items-center space-x-3">
                         <div class="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
                           <div
@@ -465,7 +265,7 @@
                         </span>
                       </div>
                     </td>
-                    <td class="py-3.5 px-5">
+                    <td>
                       <span
                         v-if="col.missing_count === 0"
                         class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200"
@@ -492,7 +292,7 @@
           </section>
 
           <!-- 预处理后数据前 10 行预览表 -->
-          <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <section class="surface-card overflow-hidden">
             <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
               <div>
                 <h3 class="text-base font-bold text-slate-900">结构预处理后数据预览 (前 10 行)</h3>
@@ -503,15 +303,15 @@
               </span>
             </div>
 
-            <div class="overflow-x-auto">
-              <table class="w-full text-left border-collapse text-sm whitespace-nowrap">
+            <div class="table-scroll-shell">
+              <table class="academic-table text-sm">
                 <thead>
-                  <tr class="bg-slate-50/80 text-slate-600 text-xs border-b border-slate-200">
-                    <th class="py-3 px-4 font-semibold text-slate-400 w-12 text-center">#</th>
+                  <tr>
+                    <th class="academic-sticky w-12 text-center">#</th>
                     <th
                       v-for="col in uploadData.columns_info"
                       :key="col.name"
-                      class="py-3 px-4 font-semibold"
+                      class="font-semibold"
                     >
                       {{ col.name }}
                     </th>
@@ -523,13 +323,13 @@
                     :key="rIdx"
                     class="hover:bg-slate-50/80 transition"
                   >
-                    <td class="py-2.5 px-4 text-xs font-mono text-slate-400 text-center bg-slate-50/40">
+                    <td class="academic-sticky tabular-nums text-center font-mono text-xs text-slate-400">
                       {{ rIdx + 1 }}
                     </td>
                     <td
                       v-for="col in uploadData.columns_info"
                       :key="col.name"
-                      class="py-2.5 px-4 max-w-xs truncate"
+                      class="max-w-xs truncate"
                     >
                       <span
                         v-if="row[col.name] === null || row[col.name] === undefined"
@@ -564,36 +364,8 @@
       </div>
 
       <!-- ==================== TAB 2：专业统计分析工作台 ==================== -->
-      <div v-show="activeTab === 'analyze'" class="space-y-6">
+      <div v-show="activeTab === 'analyze'" class="mx-auto w-full max-w-[1600px] px-4 py-5 sm:px-6 lg:px-8">
         <template v-if="uploadData">
-          <!-- Tab 2 顶部快捷返回与状态栏 -->
-          <div class="bg-white rounded-xl border border-slate-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
-            <div class="flex items-center space-x-3 text-xs">
-              <button
-                type="button"
-                @click="switchTab('ingest')"
-                class="inline-flex items-center space-x-1 text-slate-600 hover:text-blue-600 font-semibold cursor-pointer"
-              >
-                <span>← 返回数据接入与清洗</span>
-              </button>
-              <span class="text-slate-300">|</span>
-              <span class="text-slate-600">
-                当前数据集: <strong class="text-slate-900">{{ uploadData.filename }}</strong>
-                <template v-if="uploadData.active_sheet">
-                  (Sheet: <strong class="text-blue-700">{{ uploadData.active_sheet }}</strong>)
-                </template>
-              </span>
-            </div>
-
-            <button
-              type="button"
-              @click="switchTab('report')"
-              class="inline-flex items-center space-x-1.5 px-3.5 py-1.5 rounded-lg bg-violet-50 text-violet-700 hover:bg-violet-600 hover:text-white border border-violet-200 text-xs font-semibold transition cursor-pointer"
-            >
-              <span>前往第三步：AI 诊断报告 →</span>
-            </button>
-          </div>
-
           <AnalysisPanel
             ref="analysisPanelRef"
             :file-id="uploadData.file_id"
@@ -612,36 +384,8 @@
       </div>
 
       <!-- ==================== TAB 3：AI 诊断报告 ==================== -->
-      <div v-show="activeTab === 'report'" class="space-y-6">
+      <div v-show="activeTab === 'report'" class="mx-auto w-full max-w-[1500px] px-4 py-5 sm:px-6 lg:px-8">
         <template v-if="uploadData">
-          <!-- Tab 3 顶部快捷返回栏 -->
-          <div class="bg-white rounded-xl border border-slate-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
-            <div class="flex items-center space-x-3 text-xs">
-              <button
-                type="button"
-                @click="switchTab('analyze')"
-                class="inline-flex items-center space-x-1 text-slate-600 hover:text-indigo-600 font-semibold cursor-pointer"
-              >
-                <span>← 返回专业统计分析工作台</span>
-              </button>
-              <span class="text-slate-300">|</span>
-              <span class="text-slate-600">
-                报告对象: <strong class="text-slate-900">{{ uploadData.filename }}</strong>
-              </span>
-            </div>
-
-            <span
-              class="text-xs px-2.5 py-0.5 rounded-full"
-              :class="
-                cleanData
-                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                  : 'bg-slate-100 text-slate-600'
-              "
-            >
-              {{ cleanData ? '已包含清洗审计日志' : '基于未清洗基准统计' }}
-            </span>
-          </div>
-
           <ReportPanel
             v-if="statsResults || analysisResult"
             :file-id="uploadData.file_id"
