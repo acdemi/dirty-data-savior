@@ -1,3 +1,4 @@
+import uuid
 from pathlib import Path
 from typing import Callable, Iterator
 
@@ -46,3 +47,15 @@ def make_csv() -> Callable[[pd.DataFrame, str], bytes]:
         return df.to_csv(index=False).encode(encoding)
 
     return _make_csv
+
+
+@pytest.fixture
+def register_df(isolated_tmp: Path) -> Callable[[pd.DataFrame], str]:
+    """把合成数据写入隔离 TMP_DIR，并返回供统计引擎读取的 file_id。"""
+
+    def _register(df: pd.DataFrame) -> str:
+        file_id = "stats_" + uuid.uuid4().hex
+        df.to_csv(isolated_tmp / f"{file_id}.csv", index=False, encoding="utf-8-sig")
+        return file_id
+
+    return _register

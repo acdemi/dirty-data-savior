@@ -46,4 +46,29 @@
 
 ### 缺陷汇总
 
-暂无。
+- `BUG-T2-01`：每组仅 1 个观测时 η² 被错误计算为 1.0；待修复。
+- `BUG-T2-02`：常数因变量仍返回一元拟合对象，未显式标记退化；待修复。
+
+## 回执：T2 统计引擎正确性测试
+
+- 分支：`test/T2-stats-engine`
+- 提交：`162b565`（统计引擎参考值对拍与回归测试）；本回执单独提交
+- 变更文件：
+  - `backend/tests/conftest.py`
+  - `backend/tests/test_stats_regression.py`
+  - `backend/tests/test_stats_difference.py`
+  - `backend/tests/test_stats_correlation_pca.py`
+  - `backend/tests/test_sanitize_and_analyzer.py`
+- 验收命令与结果：
+  - `cd backend; .\.venv\Scripts\python.exe -m pytest tests/test_stats_*.py tests/test_sanitize_and_analyzer.py --cov=app.services.stats_engine --cov=app.services.analyzer --cov-report=term-missing` → 通过，`26 passed, 2 xfailed`；`stats_engine.py` 行覆盖率 86%，`analyzer.py` 行覆盖率 91%。
+  - `cd backend; .\.venv\Scripts\python.exe -m pytest` → 通过，`28 passed, 2 xfailed`；测试前后真实 `backend/tmp` 文件数均为 0，隔离夹具未污染真实临时目录。
+  - 回归与 SciPy / statsmodels 对拍覆盖一元线性、二次拟合、多元 OLS、标准误、P 值、R²、调整 R²、VIF、随机森林重要性。
+  - 差异分析与 SciPy / statsmodels 对拍覆盖 Shapiro-Wilk、Levene、ANOVA、Kruskal-Wallis、η²、Welch t 检验 + FDR-BH、Tukey HSD、CLD；另验证 `test_mode` 自动/强制分支、大样本 Shapiro 截断和分组顺序。
+  - 相关与 PCA 对拍覆盖 Pearson / Spearman 矩阵及精确 P 值、Top 相关对排序、标准化 PCA 方差解释率、累计解释率、载荷与分组得分；NaN、常数列和 JSON 非有限值均有断言。
+  - 旧分析器覆盖 `sanitize_json`、字段分类、描述统计、Welch t 检验、ANOVA、四类默认图表、>500 点时序降采样、清洗后示例 2 的 ANOVA `p < 0.0001`，以及自选分析的六类图表、对照组置顶、排序和非法输入分支。
+- 发现的算法/业务 Bug（均未修改业务代码，已加 `xfail(strict=True)`）：
+  - `BUG-T2-01`：每组仅 1 个观测时 `df_within=0`，但 `ss_total > 0` 分支仍计算 η²。复现：A=[1]、B=[2]；期望 `eta_squared=None`，实际 `eta_squared=1.0`，造成“分组解释 100% 变异”的伪结论。定位：`backend/app/services/stats_engine.py:1034-1039`。原因：缺少 `df_within >= 1` 守卫。
+  - `BUG-T2-02`：常数因变量未显式标记为退化模型。复现：x=0..7、y 恒为 5；期望返回 `error_detail` 或一元拟合为 `None`，实际返回 `slope=0.0, intercept=5.0`，同时 R²/P 值为 `None`，用户可能误读为有效拟合。定位：`backend/app/services/stats_engine.py:510-514`。原因：一元模型只检查样本量和自变量方差，未检查因变量是否零方差。
+- 遗留问题：
+  - 上述两项统计退化守卫应由后续缺陷修复任务处理，修复后 strict xfail 会自动变为 XPASS，从而提醒移除 xfail 标记。
+  - 常数因变量路径会触发 statsmodels `RuntimeWarning: divide by zero`；已由 xfail 固化，不影响当前退出码。
