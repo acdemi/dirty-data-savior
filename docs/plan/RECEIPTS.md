@@ -798,3 +798,24 @@
 - 发现的算法/业务 Bug：无。
 - 遗留问题：路由挂载、Tab2 导航和报告摘要联动留给 V7。
 - M9：未推送；由协调者在第 2 波完成后统一推送。
+
+### 回执：V4 双因素方差分析（门禁 M0、M4、M9）
+
+- 分支：`feat/V4-twoway-anova`
+- 提交：`a34069c37db45480abf273fb58a6e81763639d3e`
+- 变更文件：
+  - `backend/app/schemas/stats_twoway.py`
+  - `backend/app/services/stats_twoway.py`
+  - `backend/tests/test_stats_twoway.py`
+  - `frontend/src/components/stats/TwoWayAnovaPanel.vue`
+- 验收命令与结果：
+  - `.\.venv\Scripts\python.exe -m pytest -rxs --cov=app --cov-report=term`
+    → `137 passed`，总覆盖率 92%，`stats_twoway.py` 88%，无 xfail/skip。
+  - `npm run verify` → 33 个 Vitest 用例、11/11 SFC、production build
+    和 `check:build` 全部通过。
+- M4：平衡、非平衡和 Type III 设计的主效应、交互作用、F/p、
+  均方、偏 η² 与 statsmodels `anova_lm` 对拍通过；中文括号列名、
+  空单元、单水平和残差自由度不足分支通过；n=1 时 SD/SE 为 null。
+- 发现的算法/业务 Bug：无。
+- 遗留问题：接口路由挂载和 Tab2 导航留给 V7。
+- M9：未推送；由协调者在第 2 波完成后统一推送。
