@@ -2,217 +2,317 @@
 
 # 🛡️ Dirty Data Savior（脏数据一键救星）
 
-**面向科研实验与工程传感场景的自动化数据体检、非破坏性清洗、统计假设检验与 AI 流式诊断全栈平台**
+**面向科研实验与工程传感场景的数据体检、非破坏性清洗、深度统计分析与 AI 诊断报告平台**
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Pandas & SciPy](https://img.shields.io/badge/Pandas_%26_SciPy-Statistical_Engine-150458?logo=pandas&logoColor=white)](https://scipy.org/)
-[![Vue 3](https://img.shields.io/badge/Vue.js-3.4_(Script_Setup)-4FC08D?logo=vuedotjs&logoColor=white)](https://vuejs.org/)
-[![ECharts](https://img.shields.io/badge/Apache_ECharts-5.5_(3x_HD_Export)-AA344D?logo=apacheecharts&logoColor=white)](https://echarts.apache.org/)
-[![Docker](https://img.shields.io/badge/Docker-Compose_Ready-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
+[![Vue 3](https://img.shields.io/badge/Vue.js-3.4-4FC08D?logo=vuedotjs&logoColor=white)](https://vuejs.org/)
+[![ECharts](https://img.shields.io/badge/Apache_ECharts-5.5-AA344D?logo=apacheecharts&logoColor=white)](https://echarts.apache.org/)
+[![Version](https://img.shields.io/badge/version-0.5.0-6D5EF6)](./CHANGELOG.md)
 
 </div>
 
 ---
 
-## 🎬 在线演示与界面预览
+## 界面预览
 
-> 💡 **内置两份真实业务脏数据**（GBK 传感器时序日志 & UTF-8-BOM 分组对照实验表），无需准备本地文件即可一键走完**“体检 → 清洗 → 统计检验与绘图 → AI 诊断报告”**全流程闭环。
+以下截图由本项目本地启动后，使用内置「分组对照实验表」实际完成
+“体检 → 清洗 → ANOVA/Tukey → AI 报告演示模式”流程生成。
 
-![Demo](./docs/demo.gif)
+| 数据接入与清洗 | 组间差异与效应量 |
+| :---: | :---: |
+| [![数据接入与清洗](./docs/images/01-profile.jpg)](./docs/images/01-profile.jpg) | [![组间差异分析](./docs/images/03-analysis.jpg)](./docs/images/03-analysis.jpg) |
 
----
-
-## 🎯 核心痛点与工程亮点
-
-在日常科研实验记录、工业物联网（IIoT）传感器采集以及业务报表流转中，原始 CSV/Excel 数据往往充斥着**中文编码乱码、重复上报、传感器瞬时断联缺失、极端毛刺离群值**等问题。传统手工编写脚本或使用 Excel 处理不仅效率低下，而且极易破坏原文件。
-
-**Dirty Data Savior** 采用模块化全栈架构，针对性解决以下四大工程痛点：
-
-1. **🔤 零乱码自适应编码引擎（进出双向保障）**
-   - **读取端**：结合 BOM 头嗅探、`chardet` 字节流采样与多编码回退队列（`UTF-8-SIG` → `GB18030/GBK` → `UTF-8`），彻底解决国内仪器/旧系统导出的 GBK CSV 乱码崩溃问题。
-   - **导出端**：清洗后统一采用 `UTF-8-SIG`（带 BOM）编码生成 CSV，确保 Windows Excel 双击直接打开中文完美显示。
-
-2. **🔄 非破坏性反复清洗流水线（Non-Destructive Pipeline）**
-   - 严格实行**“原文件只读隔离 + 清洗副本独立落盘 (`{file_id}_cleaned.csv`)”**策略。
-   - 支持**去重**、**多种缺失值插补**（均值/中位数/前向填充/剔除，非数值列自动以众数或 `Unknown` 兜底）以及 **IQR 四分位距法 / Z-Score ($3\sigma$) 异常值截断 (`Clip`) 或剔除 (`Drop`)**。用户可无限次调整策略组合，实时对比清洗前后指标变化与中文审计日志。
-
-3. **📐 自动字段语义识别、假设检验与 3 倍超清科研绘图**
-   - **智能字段分类**：自动剔除无统计意义的自增主键/ID 列，精准划分**数值列 (`Numeric`)**、**时间序列列 (`Datetime`，解析率 $>80\%$)** 与**分组维度列 (`Categorical`，唯一值 $2\sim 10$)**。
-   - **自动化假设检验 (`scipy.stats`)**：当检测到分组列与数值列时，2 组自动执行 **Welch 独立样本 t 检验 (`ttest_ind`)**，3~10 组自动执行 **单因素方差分析 (`f_oneway`)**，自动高亮标注 $p < 0.05$ 的显著差异项。
-   - **ECharts 动态图表匹配与 3x DPI 导出**：按数据特征动态生成 **Pearson 相关性热力图**、**五数分布箱线图**、**带 `dataZoom` 与 500 点等距降采样的时序趋势图**、**带标准差提示 (`Mean ± SD`) 的分组均值对比图**，支持一键导出 `pixelRatio: 3` 白底高清 PNG。
-
-4. **🧠 “计算归 Python，解读归 LLM” 的零幻觉流式报告架构**
-   - **防幻觉与省 Token 设计**：绝不向大模型发送原始明细行！后端先将清洗审计日志、描述统计量、$|r| > 0.5$ 的强相关特征对、以及 $p < 0.05$ 的假设检验结果浓缩为紧凑的 JSON 摘要，再注入强约束 System Prompt。
-   - **双模流式输出**：兼容所有 OpenAI 格式接口（DeepSeek / OpenAI / OpenRouter）；**即使未配置 `LLM_API_KEY`，系统也会自动无缝切换至内置规则流式引擎**，前端通过 `ReadableStream` + `marked` 呈现丝滑的打字机渲染效果，支持一键复制与导出 `.md` 报告。
+| 清洗配置与审计 | AI 流式诊断报告 |
+| :---: | :---: |
+| [![清洗配置](./docs/images/02-clean.jpg)](./docs/images/02-clean.jpg) | [![AI 诊断报告](./docs/images/04-report.jpg)](./docs/images/04-report.jpg) |
 
 ---
 
-## 🏗️ 系统架构与数据流转图
+## 核心能力
+
+### 1. 自动编码识别与非破坏性清洗
+
+- 自动识别 `UTF-8`、`UTF-8-SIG` 与 `GBK/GB18030` 编码。
+- 支持 CSV 前言行、常见替代分隔符与 Excel 多 Sheet、合并标题行。
+- 自动清理 `ND`、`N/A`、`未检出` 等占位符，并剥离数值中的单位。
+- 在独立副本上执行去重、缺失值填充与 IQR/Z-Score 异常值处理；原始文件保持不变。
+- 支持组内独立清洗，减少“不同处理组被全局阈值误判为异常”的风险。
+- 清洗后统一导出 `UTF-8-SIG` CSV，Windows Excel 可直接打开中文内容。
+
+### 2. 深度统计分析工作台
+
+- **回归与 R²**：一元线性、二次多项式、多元 OLS、VIF 共线性诊断与随机森林特征重要性。
+- **组间差异**：Shapiro-Wilk、Levene、ANOVA/η²、Kruskal-Wallis、Welch 事后比较、FDR-BH 校正、Tukey HSD 与紧凑字母标记。
+- **相关性**：Pearson/Spearman 相关系数矩阵、P 值、r²、显著性矩阵与 Top 相关字段对。
+- **PCA**：标准化后计算方差解释率、累计解释率、载荷矩阵与分组得分。
+
+所有统计结果由 Python 后端计算；图表由 ECharts 渲染，并支持 CSV 与 3 倍像素比 PNG 导出。
+
+### 3. 零明细注入的 AI 诊断报告
+
+- 后端仅向大模型发送文件名、清洗审计日志、描述统计、显著检验结果、强相关字段对和深度统计摘要。
+- 不向模型发送原始明细行。
+- 支持兼容 OpenAI API 格式的服务；未配置 `LLM_API_KEY` 时自动切换到内置规则演示模式。
+- 报告以流式 Markdown 输出，可复制或导出 `.md`。
+
+---
+
+## 系统架构
 
 ```mermaid
 flowchart TB
-    subgraph Frontend["前端工作台 (Vue 3 + Vite + Tailwind CSS + ECharts + Marked)"]
-        UI_Upload["拖拽上传 / 一键加载内置脏数据"]
-        UI_Profile["数据体检看板\n(编码/行列数/缺失率分布/前10行预览)"]
-        UI_Clean["智能清洗配置与对比面板\n(策略组合/前后指标Delta/审计日志/CSV下载)"]
-        UI_Analyze["统计检验与可视化工作台\n(t-test & ANOVA显著性/4类ECharts/3x高清PNG导出)"]
-        UI_Report["AI 诊断报告流式终端\n(Fetch ReadableStream打字机渲染/一键复制与导出.md)"]
+    subgraph Frontend["Vue 3 + Vite + Tailwind CSS + ECharts"]
+        Upload["上传 / 内置示例"]
+        Profile["数据体检与角色推断"]
+        Clean["清洗配置、前后对比与审计日志"]
+        Stats["专业统计分析工作台\n回归 / 差异 / 相关 / PCA"]
+        Report["AI 诊断报告流式渲染"]
     end
 
-    subgraph Backend["后端服务引擎 (FastAPI + Pandas + SciPy + AsyncOpenAI)"]
-        API_Upload["POST /api/upload\nPOST /api/samples/{name}"]
-        API_Clean["POST /api/clean\nGET /api/download/{id}"]
-        API_Analyze["GET /api/analyze/{id}"]
-        API_Report["POST /api/report (StreamingResponse)"]
-
-        Svc_Profiler["Profiler 体检引擎\n(Chardet编码识别 + NaN/Inf安全清洗)"]
-        Svc_Cleaner["Cleaner 清洗流水线\n(去重 -> 缺失值插补 -> IQR/Z-Score异常值收敛)"]
-        Svc_Analyzer["Analyzer 统计与图表引擎\n(ID列剔除/语义分类/SciPy假设检验/500点降采样)"]
-        Svc_Reporter["Reporter 零幻觉报告引擎\n(紧凑JSON摘要提取 + LLM流式/无Key规则兜底)"]
+    subgraph API["FastAPI 路由层"]
+        UploadAPI["/api/upload\n/api/samples/{name}\n/api/switch-sheet"]
+        CleanAPI["/api/clean\n/api/download/{file_id}"]
+        AnalyzeAPI["/api/analyze/{file_id}\n/api/analyze/custom"]
+        StatsAPI["/api/stats/regression\n/api/stats/difference\n/api/stats/correlation\n/api/stats/pca"]
+        ReportAPI["/api/report\nStreamingResponse"]
     end
 
-    subgraph Storage["本地隔离存储 (backend/tmp & sample_data)"]
-        RawFile[("原始文件只读副本\n{file_id}.csv / .xlsx")]
-        CleanedFile[("清洗后结果文件\n{file_id}_cleaned.csv (UTF-8-SIG)")]
+    subgraph Services["业务服务"]
+        Profiler["Profiler\n编码 / 解析 / 字段语义"]
+        Cleaner["Cleaner\n去重 / 插补 / 异常处理"]
+        Analyzer["Analyzer\n默认检验与图表数据"]
+        StatsEngine["StatsEngine\nOLS / ANOVA / Tukey / PCA"]
+        Reporter["Reporter\n紧凑摘要 + LLM/规则报告"]
     end
 
-    UI_Upload --> API_Upload --> Svc_Profiler
-    Svc_Profiler --> RawFile
-    Svc_Profiler --> UI_Profile
+    subgraph Storage["可配置临时存储"]
+        Raw["原始文件与解析副本"]
+        Cleaned["清洗后副本\nUTF-8-SIG CSV"]
+        Meta["元数据与 TTL 清理"]
+    end
 
-    UI_Clean --> API_Clean --> Svc_Cleaner
-    RawFile -.->|"只读加载 (不破坏原文件)"| Svc_Cleaner
-    Svc_Cleaner --> CleanedFile
-    Svc_Cleaner --> UI_Clean
-
-    UI_Analyze --> API_Analyze --> Svc_Analyzer
-    CleanedFile -.->|"优先读取清洗后数据"| Svc_Analyzer
-    RawFile -.->|"未清洗时自动回退"| Svc_Analyzer
-    Svc_Analyzer --> UI_Analyze
-
-    UI_Report --> API_Report --> Svc_Reporter
-    Svc_Reporter ==>|"text/plain 流式 Chunk (proxy_buffering off)"| UI_Report
+    Upload --> UploadAPI --> Profiler
+    Profiler --> Raw
+    Profiler --> Meta
+    Profile --> Upload
+    Clean --> CleanAPI --> Cleaner
+    Raw --> Cleaner --> Cleaned
+    Stats --> StatsAPI --> StatsEngine
+    Cleaned --> StatsEngine
+    AnalyzeAPI --> Analyzer
+    Raw --> Analyzer
+    Report --> ReportAPI --> Reporter
+    Reporter -->|"Markdown chunks"| Report
 ```
 
 ---
 
-## 📂 项目目录结构
+## 项目结构
 
 ```text
 dirty-data-savior/
 ├── backend/
 │   ├── app/
-│   │   ├── main.py                # FastAPI 入口，配置 CORS 与路由挂载
-│   │   ├── api/
-│   │   │   └── routes.py          # RESTful 路由与 StreamingResponse 流式接口
+│   │   ├── api/routes.py
+│   │   ├── core/config.py
+│   │   ├── schemas/
+│   │   │   ├── data.py
+│   │   │   └── stats.py
 │   │   ├── services/
-│   │   │   ├── profiler.py        # 自动编码检测、样本暂存、内置脏数据加载与体检
-│   │   │   ├── cleaner.py         # 非破坏性三步清洗引擎（去重/缺失插补/异常值处理）
-│   │   │   ├── analyzer.py        # 字段语义分类、SciPy 假设检验与 4 类图表数据生成
-│   │   │   └── reporter.py        # 防幻觉摘要提取、AsyncOpenAI 流式生成与无 Key 兜底
-│   │   └── schemas/
-│   │       └── data.py            # Pydantic v2 请求与响应数据契约
-│   ├── sample_data/               # 内置两份真实业务脏数据（GBK & UTF-8-BOM）
+│   │   │   ├── profiler.py
+│   │   │   ├── cleaner.py
+│   │   │   ├── analyzer.py
+│   │   │   ├── stats_engine.py
+│   │   │   ├── reporter.py
+│   │   │   └── storage.py
+│   │   └── main.py
+│   ├── sample_data/
 │   │   ├── sensor_logs_dirty.csv
 │   │   └── experiment_groups_dirty.csv
-│   ├── .env.example               # 大模型 API 环境变量模板
-│   ├── Dockerfile                 # 后端生产容器镜像构建文件
-│   └── requirements.txt           # Python 依赖清单
+│   ├── tests/
+│   ├── Dockerfile
+│   ├── pytest.ini
+│   ├── requirements.txt
+│   ├── requirements-dev.txt
+│   └── requirements.lock.txt
 ├── frontend/
 │   ├── src/
-│   │   ├── App.vue                # 主工作台：导航栏、上传区、示例快捷加载与体检看板
-│   │   ├── main.js                # Vue 3 应用挂载入口
-│   │   ├── api/
-│   │   │   └── client.js          # Axios 统一封装与错误拦截器
-│   │   └── components/
-│   │       ├── CleanPanel.vue     # 第二阶段：清洗策略配置、前后对比卡片与审计日志
-│   │       ├── AnalysisPanel.vue  # 第三阶段：描述统计、显著性检验与 ECharts 高清绘图
-│   │       └── ReportPanel.vue    # 第四阶段：流式 Markdown 打字机渲染与报告导出
-│   ├── nginx.conf                 # Nginx 静态托管与 /api/ 无缓冲流式反向代理配置
-│   ├── Dockerfile                 # 前端多阶段构建 (Node 20 Build -> Nginx Alpine)
-│   ├── vite.config.js             # Vite 开发服务器与 /api 代理配置
-│   └── package.json
-├── docker-compose.yml             # 前后端一键容器化编排配置
-├── start.bat / start.ps1          # Windows 本地开发环境一键启动脚本
+│   │   ├── api/client.js
+│   │   ├── components/
+│   │   │   ├── CleanPanel.vue
+│   │   │   ├── ReportPanel.vue
+│   │   │   └── stats/
+│   │   │       ├── AnalysisPanel.vue
+│   │   │       ├── RegressionPanel.vue
+│   │   │       ├── DifferencePanel.vue
+│   │   │       ├── CorrelationPanel.vue
+│   │   │       ├── PcaPanel.vue
+│   │   │       ├── StatsChartCard.vue
+│   │   │       ├── StatsTable.vue
+│   │   │       └── shared/
+│   │   ├── App.vue
+│   │   ├── main.js
+│   │   └── style.css
+│   ├── scripts/
+│   │   ├── check-build.mjs
+│   │   └── check-sfc.mjs
+│   ├── Dockerfile
+│   ├── nginx.conf
+│   ├── package.json
+│   └── vite.config.js
+├── docs/
+│   ├── images/
+│   │   ├── 01-profile.jpg
+│   │   ├── 02-clean.jpg
+│   │   ├── 03-analysis.jpg
+│   │   └── 04-report.jpg
+│   ├── plan/
+│   │   ├── BASELINE.md
+│   │   └── RECEIPTS.md
+│   └── ROADMAP_TO_ACCEPTANCE.md
+├── .env.example
+├── CHANGELOG.md
+├── docker-compose.yml
+├── start.bat
+├── start.ps1
 └── README.md
 ```
 
 ---
 
-## 🚀 快速启动指南
+## API 一览
 
-### 方式一：Docker Compose 一键容器化部署（推荐）
+| 方法 | 路径 | 用途 | 主要参数 |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/health` | 服务健康检查 | 无 |
+| `POST` | `/api/upload` | 上传 CSV/XLSX 并自动体检 | `multipart/form-data: file`；可选查询参数 `sheet_name` |
+| `POST` | `/api/switch-sheet` | 切换 Excel Sheet 并重新体检 | JSON：`file_id`、`sheet_name` |
+| `POST` | `/api/samples/{sample_name}` | 加载内置脏数据示例 | 路径参数 `sample_name` |
+| `POST` | `/api/clean` | 执行清洗流水线 | `CleanRequest`：`file_id`、去重、缺失值、异常值与分组选项 |
+| `GET` | `/api/download/{file_id}` | 下载清洗后 CSV | 路径参数 `file_id` |
+| `GET` | `/api/analyze/{file_id}` | 默认字段推断、基础检验与图表数据 | 路径参数 `file_id` |
+| `POST` | `/api/analyze/custom` | 自定义分组、对照组与图表分析 | `CustomAnalyzeRequest` |
+| `POST` | `/api/stats/regression` | 一元/二次/多元回归、VIF 与特征重要性 | `RegressionRequest` |
+| `POST` | `/api/stats/difference` | 前提检查、组间检验与事后比较 | `DifferenceRequest` |
+| `POST` | `/api/stats/correlation` | Pearson/Spearman 相关分析 | `CorrelationRequest` |
+| `POST` | `/api/stats/pca` | 标准化 PCA 与分组得分 | `PcaRequest` |
+| `POST` | `/api/report` | 流式生成 Markdown 诊断报告 | `ReportRequest` |
 
-无需在宿主机安装 Python 或 Node.js 环境，一行命令即可启动完整服务：
+启动后端后可访问 `http://localhost:8000/docs` 查看完整 OpenAPI 契约。
 
-```bash
-# 1. （可选）配置大模型 API Key；若跳过此步，系统将自动以【规则演示模式】流式输出报告
-cp .env.example .env
-# 编辑 .env 填入 LLM_API_KEY=sk-xxx
+---
 
-# 2. 构建并后台启动前后端容器
+## 环境变量
+
+| 变量 | 默认值 | 说明 |
+| :--- | :--- | :--- |
+| `CORS_ORIGINS` | `http://localhost:5173,http://localhost:8080` | 逗号分隔的允许来源；设为 `*` 时允许全部来源 |
+| `MAX_UPLOAD_MB` | `50` | 单个上传文件上限，超过时返回 `413` |
+| `TMP_TTL_HOURS` | `24` | 临时文件保留时长，`0` 表示启动时清理已有文件 |
+| `TMP_CLEAN_INTERVAL_MIN` | `60` | 后台清理间隔；`0` 表示只在启动时清理 |
+| `TMP_DIR` | `backend/tmp` | 临时文件目录；相对路径以 `backend/` 为基准 |
+| `LLM_API_KEY` | 空 | OpenAI 兼容接口密钥；为空时启用规则演示模式 |
+| `LLM_BASE_URL` | `https://api.deepseek.com/v1` | OpenAI 兼容 API 地址 |
+| `LLM_MODEL` | `deepseek-chat` | 报告模型名称 |
+
+根目录 `.env.example` 供 Docker Compose 使用；`backend/.env.example` 供本地后端使用。
+
+---
+
+## 快速启动
+
+### Docker Compose
+
+```powershell
+Copy-Item .env.example .env
+# 可选：在 .env 中填写 LLM_API_KEY
 docker compose up -d --build
 ```
 
-启动完成后访问：
-- **前端可视化工作台**：[http://localhost:8080](http://localhost:8080)
-- **后端 Swagger API 文档**：[http://localhost:8000/docs](http://localhost:8000/docs)
+启动后访问：
 
----
+- 前端：<http://localhost:8080>
+- Swagger API：<http://localhost:8000/docs>
 
-### 方式二：本地开发环境启动
+### Windows 本地开发
 
-#### 1. 使用 Windows 一键脚本启动
-在项目根目录下直接双击或终端运行：
 ```powershell
-.\start.bat
-# 或在 PowerShell 中运行：
 .\start.ps1
 ```
-脚本将自动创建 Python 虚拟环境、安装前后端依赖、启动双服务窗口并打开浏览器。
 
-#### 2. 手动分步启动前后端
+脚本会准备虚拟环境、安装依赖、启动前后端并打开浏览器。也可以手动启动：
 
-**启动后端（FastAPI，端口 `8000`）：**
-```bash
+```powershell
 cd backend
 python -m venv .venv
-
-# Windows 激活虚拟环境:
-.venv\Scripts\activate
-# macOS / Linux 激活虚拟环境:
-# source .venv/bin/activate
-
-pip install -r requirements.txt
-
-# （可选）配置大模型环境变量
-cp .env.example .env
-
-uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-**启动前端（Vue 3 + Vite，端口 `5173`）：**
-```bash
+另开一个终端：
+
+```powershell
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
-然后在浏览器访问 [http://localhost:5173](http://localhost:5173)。
+
+本地前端地址为 <http://localhost:5173>。
 
 ---
 
-## 🧪 内置示例数据一键体验指南
+## 内置示例
 
-进入页面后，无需寻找本地测试文件，直接点击上传框下方的两个快捷体验按钮：
-
-| 示例按钮 | 文件名与编码 | 模拟场景与埋入的脏数据特征 | 推荐体验亮点 |
+| 示例 | 文件 | 场景 | 建议验证 |
 | :--- | :--- | :--- | :--- |
-| **加载示例 1：传感器时序脏数据** | `sensor_logs_dirty.csv`<br>(`GBK / GB18030` 编码) | 模拟温室/机房环境传感器连续采样日志（含 `timestamp`、`sensor_zone`、`temperature`、`humidity`、`light_lux`），埋入 5 行重复上报、随机断联空值，以及 `999.9℃` / `-40.0℃` 极端离群值。 | 验证 **GBK 编码自动识别无乱码** → **IQR 截断极端温度毛刺** → **时序趋势折线图 (`dataZoom`)** 与 **相关性热力图**。 |
-| **加载示例 2：分组对照实验表** | `experiment_groups_dirty.csv`<br>(`UTF-8-SIG` 编码) | 模拟 `A_对照组` / `B_标准组` / `C_强化组` 三组生物对照实验（含 `group`、`yield_g`、`growth_rate`、`water_ml`），埋入重复记录、缺失值与离群干扰值，且三组真实均值具有显著梯度差异。 | 验证 **非数值列众数兜底填充** → **单因素方差分析 (One-way ANOVA) 检出 $p < 0.0001$ 显著差异** → **分组均值对比柱状图 (`Mean ± SD`)** → **AI 流式排查报告**。 |
+| 传感器时序 | `sensor_logs_dirty.csv`（GBK） | 环境传感器日志，包含重复上报、断联空值和极端毛刺 | 编码识别、IQR 清洗、时序图与相关性图 |
+| 分组对照实验 | `experiment_groups_dirty.csv`（UTF-8-SIG） | 三组实验数据，包含缺失值、重复行和组间梯度 | 组内清洗、ANOVA/η²、Tukey 字母标记与 AI 报告 |
 
 ---
 
-## 📜 开源协议
+## 开发与测试
+
+后端：
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m pytest --cov=app --cov-report=term-missing
+```
+
+前端：
+
+```powershell
+cd frontend
+npm ci
+npm test
+npm run build
+npm run verify
+```
+
+`npm run verify` 依次执行 SFC 编译检查、Vitest、生产构建和构建产物检查。
+
+如果在 Windows 下遇到 esbuild 的临时目录权限错误：
+
+```powershell
+$env:TEMP = "$PWD\.tmp"
+$env:TMP = $env:TEMP
+npm run build
+```
+
+---
+
+## 数据安全与非破坏性说明
+
+- `file_id` 必须为 32 位小写十六进制字符串；格式非法返回 `400`，合法但不存在返回 `404`。
+- 上传采用分块读取，超过 `MAX_UPLOAD_MB` 时返回 `413`。
+- 临时文件按 TTL 和同组关联关系清理，可通过 `TMP_DIR` 指向隔离目录。
+- 清洗结果写入独立副本，上传原文件不会因清洗操作被覆盖。
+- 默认 CORS 仅允许本地开发端口；生产部署应通过 `CORS_ORIGINS` 显式收紧来源。
+
+---
+
+## 开源协议
 
 本项目基于 [MIT License](https://opensource.org/licenses/MIT) 开源。
