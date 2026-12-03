@@ -229,3 +229,54 @@
   - `requirements.lock.txt` 为当前验证环境的完整 `pip freeze`，因此包含测试依赖；
     不改变运行时兼容范围，但会增大仅运行时镜像的安装集合，可在后续单独拆分
     runtime/dev 锁文件。
+
+## 回执：T7 文档同步
+
+- 分支：`docs/T7-readme-sync`
+- 提交：`af49307`（同步 0.5.0 使用说明与界面截图）；本回执单独提交。
+- 变更文件：
+  - `README.md`
+  - `CHANGELOG.md`
+  - `frontend/package.json`
+  - `frontend/package-lock.json`
+  - `docs/images/01-profile.jpg`
+  - `docs/images/02-clean.jpg`
+  - `docs/images/03-analysis.jpg`
+  - `docs/images/04-report.jpg`
+  - `scripts/check_doc_links.py`
+  - `docs/plan/RECEIPTS.md`
+- 文档同步：
+  - README 目录树按当前代码重写，覆盖 `stats_engine.py`、`schemas/stats.py`、
+    `core/config.py`、`storage.py`、统计子面板与 `tests/`。
+  - 架构图补齐 `/api/stats/*`、`/api/switch-sheet`、`/api/analyze/custom`
+    与 `StatsEngine`。
+  - 新增完整 API 一览、环境变量、本地开发、测试和加固说明。
+  - 删除失效的 `docs/demo.gif` 引用，改为用内置分组实验数据实际生成的
+    4 张关键页面截图。
+  - 新增 Keep a Changelog 格式的 `CHANGELOG.md`；前端 `package.json` 与
+    锁文件版本同步为 `0.5.0`。
+- 验收命令与结果：
+  - `backend\.venv\Scripts\python.exe scripts\check_doc_links.py README.md`
+    → `PASS: checked=4, missing=0`。
+  - 路由对照脚本解析 `routes.py` 并检查 README →
+    `routes=13, documented=13, missing=[]`，覆盖全部 13 个 API。
+  - 环境变量对照脚本检查 `config.py` 与 README →
+    `CORS_ORIGINS`、`MAX_UPLOAD_MB`、`TMP_TTL_HOURS`、
+    `TMP_CLEAN_INTERVAL_MIN`、`TMP_DIR`、`LLM_API_KEY`、
+    `LLM_BASE_URL`、`LLM_MODEL` 全部为 `readme=True config=True`。
+  - `npm pkg get version` → `"0.5.0"`。
+  - `cd frontend; $env:TEMP="$PWD\.tmp"; $env:TMP=$env:TEMP; npm run verify`
+    → 通过；10 个 SFC、16 个 Vitest 用例、639 个模块构建和生产产物检查全部通过；
+    CSS 42.73 kB，未引用 Tailwind CDN。
+  - 浏览器实际走查两份内置示例：
+    - 传感器时序：GBK 体检 → 组内 IQR 清洗 → Pearson 相关 → 规则模式报告。
+    - 分组实验：UTF-8-SIG 体检 → 组内 IQR 清洗 → ANOVA/η²/Tukey → 规则模式报告。
+  - `git diff --check` → 通过，无空白错误。
+- 发现的算法/业务 Bug：
+  - 走查中复现既有 P1-7：报告“字段语义结构”仍显示数值列、时间列和分组列均为 0，
+    因为默认 `/api/analyze/{file_id}` 结果尚未接入报告摘要。该问题不在 T7
+    文档任务范围内，本轮未修改业务代码。
+- 遗留问题：
+  - 主 JS chunk 约 1.33 MB，构建仍有大于 500 kB 的 Rollup 警告，不影响
+    `npm run verify` 退出码。
+  - P1-7 建议在独立修复任务或 T8 验收前处理。
