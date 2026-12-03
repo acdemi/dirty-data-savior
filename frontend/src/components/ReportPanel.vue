@@ -141,13 +141,7 @@
 
 <script setup>
 import { ref, computed, watch, onUnmounted } from 'vue'
-import { marked } from 'marked'
-
-// 配置 marked 支持 GFM 换行与表格
-marked.setOptions({
-  gfm: true,
-  breaks: true,
-})
+import { renderMarkdown } from '../utils/renderMarkdown.js'
 
 const props = defineProps({
   filename: {
@@ -180,7 +174,7 @@ let abortController = null
 
 const renderedHtml = computed(() => {
   if (!markdownText.value) return ''
-  return marked.parse(markdownText.value)
+  return renderMarkdown(markdownText.value)
 })
 
 // 切换数据集时中断旧流并清空报告

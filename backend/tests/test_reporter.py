@@ -3,7 +3,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, AsyncGenerator, Dict, List
 
+import pandas as pd
 import pytest
+from fastapi.testclient import TestClient
 
 from app.schemas.data import ReportRequest
 from app.services import reporter
@@ -99,6 +101,18 @@ def test_build_compact_summary_never_includes_raw_rows_and_filters_results() -> 
     )
 
 
+def test_escape_md_inline_escapes_html_and_markdown_structure() -> None:
+    result = reporter._escape_md_inline(
+        '`field|name`\n<img src="x" onerror=alert(1)>\njavascript:alert(1)'
+    )
+
+    assert result == (
+        "&#96;field&#124;name&#96;<br>"
+        "&lt;img src&#61;&quot;x&quot; onerror&#61;alert(1)&gt;<br>"
+        "javascript&#58;alert(1)"
+    )
+
+
 def test_report_with_key_injects_system_prompt_and_forwards_chunks(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -170,3 +184,184 @@ def test_report_llm_failure_falls_back_to_markdown(
     assert "应急兜底模式 - API 调用失败自动切换" in output
     assert "# " in output
     assert "## " in output
+
+
+def test_rule_report_escapes_user_controlled_markdown(
+    client: TestClient,
+    make_csv: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """恶意文件名、列名、组名和摘要字段在规则报告中只能作为文本出现。"""
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    monkeypatch.setattr(reporter, "ENV_PATH", tmp_path / "missing.env")
+
+    malicious_col = "<img src=x onerror=alert(1)>"
+    source = pd.DataFrame(
+        {
+            "组别": ["A", "B"] * 3,
+            malicious_col: [1.0, 2.0, None, 4.0, 5.0, 100.0],
+        }
+    )
+    malicious_filename = '"><script>alert(1)</script>.csv'
+    upload = client.post(
+        "/api/upload",
+        files={"file": (malicious_filename, make_csv(source), "text/csv")},
+    )
+    assert upload.status_code == 200, upload.text
+    profile = upload.json()
+
+    clean = client.post(
+        "/api/clean",
+        json={
+            "file_id": profile["file_id"],
+            "drop_duplicates": True,
+            "missing_strategy": "mean",
+            "outlier_method": "iqr",
+            "outlier_action": "clip",
+            "ignore_cols": [],
+        },
+    )
+    assert clean.status_code == 200, clean.text
+    clean_data = clean.json()
+    assert any(malicious_col in log for log in clean_data["logs"])
+
+    request = ReportRequest(
+        filename=malicious_filename,
+        clean_logs=clean_data["logs"],
+        before_stats=clean_data["before_stats"],
+        after_stats=clean_data["after_stats"],
+        analysis_result={
+            "source": "cleaned",
+            "rows": clean_data["after_stats"]["rows"],
+            "column_types": {
+                "numeric": [malicious_col],
+                "datetime": [],
+                "categorical": ["<svg onload=alert(2)>"],
+                "excluded_id": [],
+            },
+            "descriptive_stats": [
+                {
+                    "column": malicious_col,
+                    "count": 6,
+                    "mean": 18.6667,
+                    "median": 4.5,
+                    "std": 37.4038,
+                    "min": 1.0,
+                    "max": 100.0,
+                    "q1": 2.0,
+                    "q3": 50.25,
+                }
+            ],
+            "stat_tests": [
+                {
+                    "method": "ANOVA",
+                    "group_col": "<svg onload=alert(2)>",
+                    "target_col": malicious_col,
+                    "group_count": 2,
+                    "statistic": 4.2,
+                    "p_value": 0.01,
+                    "is_significant": True,
+                    "conclusion": "mock",
+                }
+            ],
+            "charts": [
+                {
+                    "chart_type": "correlation_heatmap",
+                    "data": {
+                        "columns": [malicious_col, "<iframe src=javascript:alert(3)>"],
+                        "matrix": [[1.0, 0.9], [0.9, 1.0]],
+                    },
+                }
+            ],
+        },
+        stats_summary={
+            "included_modes": ["regression", "difference", "correlation", "pca"],
+            "regression": {
+                "target_y": malicious_col,
+                "feature_xs": ["<iframe src=javascript:alert(3)>"],
+                "n_obs": 6,
+                "model": {"r2": 0.8, "adj_r2": 0.75, "f_stat": 4.2, "f_pvalue": 0.01},
+                "coefficients": [
+                    {
+                        "variable": "<form action=javascript:alert(4)>",
+                        "coef": 1.2,
+                        "p_value": 0.02,
+                        "vif": 12.0,
+                        "collinearity_warning": True,
+                    }
+                ],
+            },
+            "difference": {
+                "group_col": "<div onclick=alert(5)>组别</div>",
+                "metric": malicious_col,
+                "rows": 6,
+                "control_group": "<a href=javascript:alert(6)>对照</a>",
+                "anova": {"f_stat": 4.2, "p_value": 0.01, "eta_squared": 0.7},
+                "kruskal": {"h_stat": 3.0, "p_value": 0.04},
+                "posthoc": {
+                    "method": "Welch",
+                    "comparisons": [
+                        {
+                            "group": "<details open ontoggle=alert(7)>组A</details>",
+                            "mean": 3.0,
+                            "sd": 1.0,
+                            "p_adj": 0.01,
+                            "sig_label": "*",
+                        }
+                    ],
+                },
+                "cld": {
+                    "available": True,
+                    "groups": [{"group": "<svg onload=alert(8)>", "letters": "a"}],
+                },
+            },
+            "correlation": {
+                "method": "Pearson",
+                "top_pairs": [
+                    {
+                        "var1": malicious_col,
+                        "var2": "<a href=javascript:alert(9)>x</a>",
+                        "r": 0.9,
+                        "r2": 0.81,
+                        "p_value": 0.01,
+                        "sig_label": "**",
+                    }
+                ],
+            },
+            "pca": {
+                "n_samples": 6,
+                "n_features": 2,
+                "components_summary": [
+                    {
+                        "component": "PC1",
+                        "explained_variance_ratio": 0.9,
+                        "cumulative_ratio": 0.9,
+                    }
+                ],
+                "dominant_loadings": {
+                    "pc1": {
+                        "variable": "<img src=x onerror=alert(10)>",
+                        "loading": 0.95,
+                    }
+                },
+            },
+        },
+    )
+
+    output = asyncio.run(_collect(reporter.stream_diagnostic_report(request)))
+
+    assert "&lt;img" in output
+    assert "&lt;script" in output
+    assert "&lt;svg" in output
+    assert "<img" not in output
+    assert "<script" not in output
+    assert "<svg" not in output
+    assert "<iframe" not in output
+    assert "<form" not in output
+    assert "<details" not in output
+    assert "onerror=" not in output.lower()
+    assert "onload=" not in output.lower()
+    assert "onclick=" not in output.lower()
+    assert "ontoggle=" not in output.lower()
+    assert "javascript:" not in output.lower()
