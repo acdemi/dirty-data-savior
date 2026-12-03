@@ -408,7 +408,7 @@ docs/CURRENT_STATE_AUDIT.md、docs/ROADMAP_TO_ACCEPTANCE.md §1。
 | R0 | Q6（v0.5.0） | ✅ 已合并 | ci/R0-remote-fix | 448c23b | run 47069236441；四个 job 全绿 |
 | R1 | Q1 Q2 | ✅ 已合并 | fix/R1-stats-guards | f888534 | 124 passed；总覆盖 92%、stats_engine 88%；无 xfail/skip |
 | R3 | Q4 | ✅ 已合并 | fix/R3-report-xss | bc97fa1 | 124 passed；reporter 88%；25 前端测试；8 类 XSS 载荷已覆盖 |
-| R4 | Q5 | ⬜ | | | |
+| R4 | Q5 | ✅ 已合并 | fix/R4-sheet-reset | 6a57e31 | 30 前端测试；多 Sheet 切表清空与重新分析 200 |
 | R2 | Q3 | ⬜ | | | |
 | R5 | Q7 Q8 | ⬜ | | | |
 | R6 | Q0–Q8 | ⬜ | | | |
