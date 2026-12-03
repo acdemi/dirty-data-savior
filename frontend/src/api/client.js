@@ -5,15 +5,37 @@ const apiClient = axios.create({
   timeout: 60000,
 })
 
+function stringifyDetail(detail) {
+  if (typeof detail === 'string') return detail
+  if (Array.isArray(detail)) {
+    return detail
+      .map((item) => {
+        if (typeof item === 'string') return item
+        if (item && typeof item === 'object') {
+          return item.msg || item.detail || JSON.stringify(item)
+        }
+        return String(item)
+      })
+      .filter(Boolean)
+      .join('；')
+  }
+  if (detail && typeof detail === 'object') {
+    return detail.msg || detail.detail || JSON.stringify(detail)
+  }
+  return ''
+}
+
+export function getApiErrorMessage(error) {
+  const detail = stringifyDetail(error?.response?.data?.detail)
+  if (detail) return detail
+  return error?.message || '网络请求异常，请确认后端服务是否已启动'
+}
+
 // 响应拦截器：统一提取后端错误信息
 apiClient.interceptors.response.use(
   (response) => response.data,
   (error) => {
-    const detail =
-      error.response?.data?.detail ||
-      error.message ||
-      '网络请求异常，请确认后端服务是否已启动'
-    return Promise.reject(new Error(detail))
+    return Promise.reject(new Error(getApiErrorMessage(error)))
   }
 )
 
