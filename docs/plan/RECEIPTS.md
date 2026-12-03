@@ -843,3 +843,27 @@
 - 发现的算法/业务 Bug：无。
 - 遗留问题：接口挂载、Tab2 导航和报告摘要联动留给 V7。
 - M9：未推送；由协调者在第 2 波完成后统一推送。
+
+### 回执：V6 二分类逻辑回归（门禁 M0、M6、M9）
+
+- 分支：`feat/V6-logistic-regression`
+- 提交：`0f91572dc826d18d3f3eb14c0c365d9ffd7dfe40`
+- 变更文件：
+  - `backend/app/schemas/stats_logistic.py`
+  - `backend/app/services/stats_logistic.py`
+  - `backend/tests/test_stats_logistic.py`
+  - `frontend/src/components/stats/LogisticPanel.vue`
+- 验收命令与结果：
+  - `.\.venv\Scripts\python.exe -m pytest -rxs --cov=app --cov-report=term`
+    → `140 passed`，总覆盖率 92%，`stats_logistic.py` 93%，
+    无 xfail/skip。
+  - `npm run verify` → 33 个 Vitest 用例、11/11 SFC、production build
+    和 `check:build` 全部通过。
+- M6：Logit 系数、标准误、Wald z/p、OR 与 95% CI、McFadden
+  伪 R²、AIC/BIC 与 statsmodels 对拍；混淆矩阵、ROC/AUC 与
+  sklearn.metrics 对拍；0/1、中英文标签和正类回显通过；
+  完美分离、奇异矩阵、非二分类 Y、样本不足均友好退化。
+- 发现的算法/业务 Bug：无。
+- 遗留问题：接口挂载、Tab2 导航和报告摘要联动留给 V7；
+  既有大 chunk 警告不在 M6 范围。
+- M9：未推送；由协调者在第 2 波完成后统一推送。
