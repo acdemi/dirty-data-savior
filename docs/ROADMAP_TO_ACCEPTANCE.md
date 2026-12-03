@@ -562,7 +562,7 @@ flowchart LR
 | T5 | ✅ 已合并 | test/T5-frontend | 48f49fd | 执行 Agent T5 | npm verify 通过；16 tests；SFC 10/10；lines 100%、branches 91.04% |
 | T6 | ✅ 已合并 | ci/T6-github-actions | d1428d1 | 执行 Agent T6 | 3.11/3.12 测试 122 passed、91.40%；前端 verify 与 Docker build 通过；远程 Actions 待授权 |
 | T7 | ✅ 已合并 | docs/T7-readme-sync | 04a689f | 执行 Agent T7 | 13/13 API、8/8 环境变量；链接 4/4；4 张实景截图；npm verify 通过 |
-| T8 | ⬜ 待开始 | | | | |
+| T8 | ✅ 已合并 | qa/T8-acceptance | c50bce5 | 独立验收 Agent T8 | CONDITIONAL PASS；A1–A10、A12、A13 通过；A11 待授权推送后补验 |
 
 状态图例：⬜ 待开始 · 🔄 进行中 · 🔍 待复核 · ✅ 已合并 · ❌ 阻塞
 

@@ -57,9 +57,11 @@
 - `BUG-T5-03`：Axios 错误拦截器无法规范化 FastAPI 结构化 `detail`；已在 T5 修复。
 - `BUG-T3-01`：`AsyncOpenAI` 构造期异常未进入兜底；已在 T3 修复。
 - `BUG-T3-02`：报告紧凑摘要未过滤不显著结果；已在 T3 修复。
-- `BUG-T7-01`：默认 `/api/analyze/{file_id}` 结果尚未接入报告字段语义摘要；本轮仅登记，待后续修复。
+- `BUG-T7-01`：默认 `/api/analyze/{file_id}` 结果尚未接入报告字段语义摘要；T7 发现、T8 复现，待后续修复。
 - `BUG-T6-01`：T4 锁文件中的 NumPy/SciPy 版本与 Python 3.11 矩阵不兼容；已在 T6 修复。
 - `BUG-T6-02`：前端 Dockerfile 未使用锁文件且缺少 `.dockerignore`；已在 T6 修复。
+- `BUG-T8-01`：报告使用 `v-html` 直接渲染 `marked.parse` 结果且无 HTML sanitizer，存在 XSS 风险；待后续修复。
+- `BUG-T8-02`：ECharts 生产依赖命中 moderate 安全公告 GHSA-fgmj-fm8m-jvvx；待独立依赖升级任务处理。
 
 ## 回执：T2 统计引擎正确性测试
 
