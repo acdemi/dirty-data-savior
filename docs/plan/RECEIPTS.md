@@ -384,3 +384,56 @@
 - 遗留问题：
   - GitHub Actions 远程运行状态待推送授权后补验。
   - A11 是总体结论为 CONDITIONAL PASS 的唯一验收项原因；其余硬性检查均已通过。
+
+## v0.5.1
+
+### 回执：R1 统计口径守卫（P1-5、P1-6）
+
+- 分支：`fix/R1-stats-guards`
+- 提交：`8268954`（统计口径守卫实现与回归测试）；本回执单独提交。
+- 变更文件：
+  - `backend/app/services/stats_engine.py`
+  - `backend/app/services/analyzer.py`
+  - `backend/app/schemas/stats.py`
+  - `backend/app/schemas/data.py`
+  - `backend/tests/test_stats_difference.py`
+  - `backend/tests/test_sanitize_and_analyzer.py`
+  - `frontend/src/components/stats/shared/statsFormat.js`
+  - `frontend/src/components/stats/DifferencePanel.vue`
+  - `frontend/src/components/stats/shared/__tests__/statsFormat.spec.js`
+  - `docs/plan/RECEIPTS.md`
+- 验收命令与结果：
+  - `cd backend; .\.venv\Scripts\python.exe -m pytest tests\test_stats_difference.py::test_control_group_fdr_only_counts_and_adjusts_executed_comparisons tests\test_sanitize_and_analyzer.py::test_default_analysis_api_keeps_unestimable_correlations_null -q`
+    → 改实现前按预期失败，确认先有红灯：未执行比较仍为 `ns`，API 未提供相关矩阵 `null`/`warnings` 契约。
+  - `cd backend; .\.venv\Scripts\python.exe -m pytest -rxs --cov=app --cov-report=term-missing`
+    → 通过，`124 passed`，无 xfail / skip；总覆盖率 **92%**，
+    `stats_engine.py` **88%**，`analyzer.py` **91%**。
+  - `cd frontend; $env:TEMP="$PWD\.tmp"; $env:TMP=$env:TEMP; npm run verify`
+    → 通过；10 个 SFC、16 个 Vitest 用例、639 个模块生产构建和产物检查全部通过；
+    CSS 42.73 kB。
+  - `git diff --check` → 通过，无空白错误。
+- Q1（P1-5）结果：
+  - 构造对照组 `A`、单观测组 `B` 和有效组 `C`；`B` 的 `p_value`、`p_adj`
+    均为 `null`，`sig_label` 为 `"-"`，并返回“检验未执行”warning。
+  - FDR-BH 仅对实际执行的比较校正；单次有效比较的校正结果与
+    `multipletests(method="fdr_bh")` 一致。
+  - `posthoc.note` 的“共执行 N 次”按非空 p 值计数，并单独说明未执行比较数。
+- Q2（P1-6）结果：
+  - `GET /api/analyze/{file_id}` 对常数列和有效配对不足 3 的指标对返回 `null`，
+    对角线仍为 `1.0`，热力图 points 不再伪造 `0.0`。
+  - `AnalyzeResponse` 返回非空 `warnings`，分别包含“零方差”和“有效配对”原因。
+  - 现有深度相关面板本就对 `null` 使用 `—` 标签、无着色并在 tooltip 显示
+    “无法计算”；共享显著性格式化现也将 `"-"` 统一为中性 `—`。
+    默认 `/api/analyze` 图表尚未接入前端渲染入口，该接回工作由 R2 负责。
+- API 口径变化（供 R5 写入 CHANGELOG）：
+  - `sig_label`：仅当比较实际执行且 p ≥ 0.05 时为 `"ns"`；未执行或无法计算时为
+    `"-"`。`PosthocComparison` 与 `TukeyPairItem` 的默认值同步改为 `"-"`。
+  - `AnalyzeResponse` 新增可选字段 `warnings: List[str]`，默认空列表。
+  - 默认分析的相关矩阵、热力图 points 和对应坐标现在允许 `null`，不再用 `0.0`
+    表示无法计算。
+- 发现的算法/业务 Bug（已修）：
+  - P1-5：未执行比较被标成 `ns`，且比较次数和 FDR 校正集合可能包含未执行的比较。
+  - P1-6：默认分析把零方差或有效配对不足的相关系数静默写成 `0.0`。
+- 遗留问题：
+  - 默认分析图表的前端渲染与报告接入属于 R2；本任务只锁定后端契约和共享格式化。
+  - 主 JS chunk 约 1.33 MB 的 Rollup 警告仍存在，不影响门禁。
