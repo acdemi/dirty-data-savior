@@ -142,3 +142,34 @@
 
 - 审计机 Python 3.12.7（Anaconda，依赖全局安装：fastapi 0.165.0 / pandas 2.3.0 / scipy 1.15.1 / statsmodels 0.14.4 / sklearn 1.6.1），Node 26.8.2；`backend/.venv` 与 `backend/.env` 均不存在，因此报告链路实测走的是「演示模式」与「构造 key」两条路径。
 - 宿主限制（非项目缺陷）：esbuild 在系统 `%TEMP%` 下删除临时文件被拒（需把 TEMP 指到工作区才能构建）；python 子进程写系统临时目录报 `PermissionError [WinError 5]`。
+
+## 11. 处置状态（v0.5.1 回填）
+
+状态口径：✅ 已修；⏸ 延后（部分完成也归入此项，并在备注中说明）；❎ 不修。提交 SHA 均从本地 Git 历史核实，测试名称均对应当前测试文件。延后的 P2 项统一进入 `docs/ROADMAP_V0.5.1.md` §7。
+
+| 编号 | 标题 | 状态 | 修复提交 | 回归测试（文件::用例） | 备注 |
+|---|---|---|---|---|---|
+| P0-1 | 前端缺少本地 Tailwind CSS 入口 | ✅ 已修 | `e910ab0` | `frontend/scripts/check-build.mjs`（CSS utility 与 CDN 断言） | 已新增本地 CSS 入口、移除 Play CDN，并纳入 `npm run verify` |
+| P0-2 | LLM 客户端构造异常导致 200 空流 | ✅ 已修 | `7a37b5a` | `backend/tests/test_reporter.py::test_report_llm_failure_falls_back_to_markdown` | 客户端构造和调用异常统一进入规则报告兜底 |
+| P0-3 | 每组仅 1 个观测时 η² 伪值为 1.0 | ✅ 已修 | `5d6fb07` | `backend/tests/test_stats_difference.py::test_single_observation_each_group_has_no_eta_squared` | `df_within=0` 时不再计算 η² |
+| P1-1 | CSV 前言与替代分隔符解析失败 | ✅ 已修 | `e8f057a` | `backend/tests/test_profiler.py::test_read_csv_with_preamble_and_semicolon_delimiter` | 支持常见前言行和分号等替代分隔符 |
+| P1-2 | Excel 合并标题被当作表头 | ✅ 已修 | `25d33fc` | `backend/tests/test_profiler.py::test_excel_merged_title_is_not_treated_as_header` | 跳过合并标题并重新识别真实表头 |
+| P1-3 | 整数编码分组列被判为数值列 | ✅ 已修 | `1a83284` | `backend/tests/test_profiler.py::test_infer_column_role_keeps_integer_group_column_as_group` | 分组关键词优先于数值类型推断 |
+| P1-4 | 循环整数实验因子被误删为重复编号 | ✅ 已修 | `ff72e6b` | `backend/tests/test_profiler.py::test_infer_column_role_does_not_drop_repeated_integer_factor` | 命名实验因子不再被自动剔除 |
+| P1-5 | 未执行比较被标为 `ns`，FDR 与计数失真 | ✅ 已修 | `8268954` | `backend/tests/test_stats_difference.py::test_control_group_fdr_only_counts_and_adjusts_executed_comparisons` | 未执行比较使用 `null`/`"-"`，FDR 仅校正实际执行的比较 |
+| P1-6 | 无法估计的相关系数被伪装为 0.0 | ✅ 已修 | `8268954` | `backend/tests/test_sanitize_and_analyzer.py::test_default_analysis_api_keeps_unestimable_correlations_null` | 相关单元改为 `null`，对角线保持 1.0，并返回原因 |
+| P1-7 | `/api/analyze` 未接入报告，行数恒为 0 | ✅ 已修 | `72da77a` | `backend/tests/test_api_e2e.py::test_default_analysis_drives_report_without_deep_statistics`；`frontend/src/composables/__tests__/useDefaultAnalysis.spec.js` | 体检和清洗后自动分析，报告字段计数与行数使用真实默认分析结果 |
+| P1-8 | 报告 Markdown 未经消毒直接进入 `v-html` | ✅ 已修 | `2a06a64` | `backend/tests/test_reporter.py::test_rule_report_escapes_user_controlled_markdown`；`frontend/src/utils/__tests__/renderMarkdown.spec.js` | 后端转义用户可控文本，前端 DOMPurify 消毒 Markdown HTML |
+| P1-9 | 切换 Sheet 后旧统计结果串台 | ✅ 已修 | `b9dd263` | `frontend/src/components/stats/__tests__/datasetReset.spec.js::clears group selection, panel results, and upstream badges when datasetKey changes` | `datasetKey` 包含 Sheet 身份；旧请求响应与面板状态均失效 |
+| P2-1 | `check-sfc.mjs` 孤立且编译器为传递依赖 | ⏸ 延后 | `e910ab0` | `frontend/scripts/check-sfc.mjs` | `check:sfc` 已接入 `verify`/CI；`@vue/compiler-sfc` 仍未显式声明，列入 §7 |
+| P2-2 | 折叠态导出可能得到空白图 | ⏸ 延后 | — | — | 本轮未处理，列入 §7 |
+| P2-3 | 缺少 `ResizeObserver` 自动重排 | ⏸ 延后 | — | — | 本轮未处理，列入 §7 |
+| P2-4 | 流式报告每次增量全文重解析 | ⏸ 延后 | — | — | 不影响安全边界，列入 §7 |
+| P2-5 | “已选 0 / N 组”等于全部分组的语义陷阱 | ⏸ 延后 | — | — | 本轮未处理，列入 §7 |
+| P2-6 | 子面板清空后未同步父级徽章/摘要 | ✅ 已修 | `b9dd263` | `frontend/src/components/stats/__tests__/datasetReset.spec.js::clears group selection, panel results, and upstream badges when datasetKey changes` | Sheet 切换时四个子面板发出 `null` 并清理父级汇总 |
+| P2-7 | `/api/analyze` 静默丢弃检验且无告警通道 | ✅ 已修 | `8268954` | `backend/tests/test_stats_difference.py::test_control_group_fdr_only_counts_and_adjusts_executed_comparisons`；`backend/tests/test_sanitize_and_analyzer.py::test_default_analysis_api_keeps_unestimable_correlations_null` | 新增 `warnings`，覆盖样本不足、零方差和相关系数无法估计等路径 |
+| P2-8 | n=1 组的标准差写成 0.0 | ⏸ 延后 | — | — | 本轮未处理，列入 §7 |
+| P2-9 | 数值分组列回显 `1.0` 而回传 `1` 导致 400 | ⏸ 延后 | — | — | 本轮未处理，列入 §7 |
+| P2-10 | PCA 保留零方差列产生伪主成分 | ⏸ 延后 | — | — | 本轮未处理，列入 §7 |
+| P2-11 | 无对照组事后比较为空且重复因子静默去重 | ⏸ 延后 | `8268954` | — | R1 已为样本不足比较补充 warning；对照组结构和重复因子去重仍待 §7 处理 |
+| P2-12 | 依赖、CORS、上传、事件循环与镜像工程债 | ⏸ 延后 | `3c6294c`；`7a37b5a` | `backend/tests/test_config.py`；`backend/tests/test_hardening.py`；`backend/tests/test_storage.py` | 已补锁文件、上传上限、可配置 CORS、TTL、file_id 校验和格式化去重；同步 pandas/scipy 线程池与镜像 HEALTHCHECK/非 root 等仍待 §7 |

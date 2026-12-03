@@ -11,7 +11,7 @@
 [![Pandas & SciPy](https://img.shields.io/badge/Pandas_%26_SciPy-Statistical_Engine-150458?logo=pandas&logoColor=white)](https://scipy.org/)
 [![Vue 3](https://img.shields.io/badge/Vue.js-3.4-4FC08D?logo=vuedotjs&logoColor=white)](https://vuejs.org/)
 [![ECharts](https://img.shields.io/badge/Apache_ECharts-5.5-AA344D?logo=apacheecharts&logoColor=white)](https://echarts.apache.org/)
-[![Version](https://img.shields.io/badge/version-0.5.0-6D5EF6)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.5.1-6D5EF6)](./CHANGELOG.md)
 
 </div>
 
@@ -56,8 +56,9 @@
 
 - 后端仅向大模型发送文件名、清洗审计日志、描述统计、显著检验结果、强相关字段对和深度统计摘要。
 - 不向模型发送原始明细行。
+- 数据体检完成和每次清洗后自动执行默认分析，字段分类、检验结果与分析限制直接接入报告摘要。
 - 支持兼容 OpenAI API 格式的服务；未配置 `LLM_API_KEY` 时自动切换到内置规则演示模式。
-- 报告以流式 Markdown 输出，可复制或导出 `.md`。
+- 报告以流式 Markdown 输出，可复制或导出 `.md`；渲染前统一经过 DOMPurify 消毒，规则报告中的用户可控字符串也会转义。
 
 ---
 
@@ -105,6 +106,7 @@ flowchart TB
     Cleaned --> StatsEngine
     AnalyzeAPI --> Analyzer
     Raw --> Analyzer
+    AnalyzeAPI -->|"默认分析结果"| Reporter
     Report --> ReportAPI --> Reporter
     Reporter -->|"Markdown chunks"| Report
 ```
@@ -194,7 +196,7 @@ dirty-data-savior/
 | `POST` | `/api/samples/{sample_name}` | 加载内置脏数据示例 | 路径参数 `sample_name` |
 | `POST` | `/api/clean` | 执行清洗流水线 | `CleanRequest`：`file_id`、去重、缺失值、异常值与分组选项 |
 | `GET` | `/api/download/{file_id}` | 下载清洗后 CSV | 路径参数 `file_id` |
-| `GET` | `/api/analyze/{file_id}` | 默认字段推断、基础检验与图表数据 | 路径参数 `file_id` |
+| `GET` | `/api/analyze/{file_id}` | 默认字段推断、基础检验与图表数据；自动接入报告，并返回 `warnings` 说明跳过或无法计算的项目 | 路径参数 `file_id` |
 | `POST` | `/api/analyze/custom` | 自定义分组、对照组与图表分析 | `CustomAnalyzeRequest` |
 | `POST` | `/api/stats/regression` | 一元/二次/多元回归、VIF 与特征重要性 | `RegressionRequest` |
 | `POST` | `/api/stats/difference` | 前提检查、组间检验与事后比较 | `DifferenceRequest` |
