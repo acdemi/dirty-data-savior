@@ -894,3 +894,27 @@
 - 发现的算法/业务 Bug：无。
 - 遗留问题：既有 Vite 大 chunk 警告约 1.45 MB，不在 M7 阻断范围。
 - M9：本地尚未推送；协调者合并后推送 `release/v0.6.0`。
+
+### 回执：V8 发布文档与审计闭环（门禁 M8）
+
+- 分支：`docs/V8-release-docs`
+- 提交：`7e1be4da6882f0bf6d7acac7d355d73e6afbf3b6`
+- 变更文件：
+  - `docs/CURRENT_STATE_AUDIT.md`
+  - `CHANGELOG.md`
+  - `README.md`
+  - `frontend/package.json`
+  - `frontend/package-lock.json`
+- 验收命令与结果：
+  - `backend\.venv\Scripts\python.exe scripts\check_doc_links.py`
+    → `PASS: checked=4, missing=0`。
+  - OpenAPI 路径与 README API 表 → `actual=19, readme=19`，
+    missing 0、extra 0。
+  - `npm run verify` → version 0.6.0；44 个 Vitest 用例、15/15 SFC、
+    production build 和 `check:build` 全部通过。
+- M8：`CURRENT_STATE_AUDIT.md` §11 回填四项 V1 P2，均引用
+  `2a12c99` 和真实测试名；`CHANGELOG.md` 新增 `[0.6.0]`；
+  `package.json`/`package-lock.json` 均为 0.6.0；README 目录树、
+  架构、统计矩阵和 19 个 API 已同步。
+- 发现的算法/业务 Bug：无。
+- 遗留问题：既有 Vite 主 JS 大 chunk 警告约 1.45 MB，不在 M8 范围。

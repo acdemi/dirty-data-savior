@@ -469,8 +469,8 @@ docs/ROADMAP_TO_ACCEPTANCE.md §1 和 docs/ROADMAP_V0.5.1.md §1。
 | V5 | M5 | ✅ 已合并 | `feat/V5-distribution-diagnostics` | `d409806` | 135 passed；总覆盖 92%；`stats_distribution.py` 93%；Q-Q/降采样通过 |
 | V6 | M6 | ✅ 已合并 | `feat/V6-logistic-regression` | `0f91572` | 140 passed；总覆盖 92%；`stats_logistic.py` 93%；OR/ROC/退化通过 |
 | V7 | M7 | ✅ 已合并 | `feat/V7-integration-and-export` | `780c61a` | 177 passed；总覆盖 92%；44 前端测试；19 API；ZIP 与 9 面板重置通过 |
-| V8 | M8 | ⬜ | | | |
+| V8 | M8 | ✅ 已合并 | `docs/V8-release-docs` | `7e1be4d` | 文档链接 4/4；API 19/19；版本 0.6.0；前端 verify 通过 |
 | V9 | M0–M9 | ⬜ | | | |
-| 推送 | M9 | 🔄 进行中 | `release/v0.6.0` | | V7 已合并，等待远程 CI |
+| 推送 | M9 | 🔄 进行中 | `release/v0.6.0` | V7 run `47105336369` | 第 2 波 CI 四 job 全绿；等待 V9 最终推送 |
 
 状态图例：⬜ 待开始 · 🔄 进行中 · 🔍 待复核 · ✅ 已合并 · ❌ 阻塞
