@@ -8,11 +8,12 @@
 
 ## 1. 总体结论
 
-**CONDITIONAL PASS**
+**PASS（v0.5.0）**
 
-A1–A10、A12、A13 均通过；A11 的 workflow 结构与本地等价门禁已验证，
-但 GitHub Actions 当前没有任何远程运行记录，尚不能确认远程流水线全绿。
-按照计划 §4 T8 的判定规则，A11 因远程状态不可用而保留为条件项。
+A1–A13 全部通过。A11 已于 2026-12-03 通过
+`release/v0.5.1` 的远程 GitHub Actions 补验，Backend (Python 3.11)、
+Backend (Python 3.12)、Frontend、Docker images 四个 job 均为 success：
+https://github.com/acdemi/dirty-data-savior/actions/runs/47069236441
 
 验收同时确认了两个应在下一轮优先处理的 P1 风险：
 
@@ -50,7 +51,7 @@ A1–A10、A12、A13 均通过；A11 的 workflow 结构与本地等价门禁已
 | A8 | PASS | 51 MiB 上传 413；非法 ID 400；CORS 白名单生效；TTL=0 启动清理生效 |
 | A9 | PASS | 清洗前后原始文件与 `_parsed.csv` SHA256 完全一致 |
 | A10 | PASS | Git 历史无可疑密钥值；`.env`、`backend/tmp` 未被跟踪 |
-| A11 | PENDING | workflow YAML 与三个 job 的本地等价检查通过；GitHub Actions API 返回 0 次远程运行 |
+| A11 | PASS | [run 47069236441](https://github.com/acdemi/dirty-data-savior/actions/runs/47069236441) 四个 job 全部 success（2026-12-03 补验） |
 | A12 | PASS | README 链接 4/4；API 13/13；环境变量 8/8 |
 | A13 | PASS | Compose 重建并启动成功；8080 返回 200，8000/docs 返回 200，健康检查正常 |
 
@@ -303,12 +304,16 @@ docker.needs = backend, frontend
 远程检查：
 
 ```text
-GET https://api.github.com/repos/acdemi/dirty-data-savior/actions/runs?per_page=5
-workflow_runs = 0
+gh run view 47069236441
+run: success
+Backend (Python 3.11): success
+Backend (Python 3.12): success
+Frontend: success
+Docker images: success
 ```
 
-因此本地 job 等价门禁均通过，但远程 CI 无法判定为全绿。补验方法：将
-`qa/T8-acceptance` 或后续合并分支推送到 GitHub，确认三个 job 均通过。
+2026-12-03 补验：`main` 已推送到唯一授权的
+`release/v0.5.1`，上述四个 job 全部通过。
 
 ### A12 文档一致性
 
