@@ -344,10 +344,6 @@ async def test_save_and_profile_file_reads_upload(
     assert response.rows == 2
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-T1-03: CSV 前言行与分号分隔符未被探测，脏 CSV 无法稳定解析",
-)
 def test_read_csv_with_preamble_and_semicolon_delimiter() -> None:
     raw = (
         "项目：温室监测\n"

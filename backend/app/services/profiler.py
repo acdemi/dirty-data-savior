@@ -60,6 +60,58 @@ def detect_csv_encoding(raw_bytes: bytes) -> str:
     return encoding
 
 
+def _read_csv_with_recovery(raw_bytes: bytes, encoding: str) -> pd.DataFrame:
+    """
+    恢复带前言/多行标题的 CSV：依次尝试常见分隔符和最多 20 行前言。
+
+    使用列数、有效表头数量和数据行数进行评分，避免把只有一列的前言误认为表头；
+    同分时保留 skiprows 更小的候选，等价于优先采用标准首行表头。
+    """
+    text = raw_bytes.decode(encoding)
+    line_count = len(text.splitlines())
+    max_skip = min(20, max(line_count - 1, 0))
+    best_df: Optional[pd.DataFrame] = None
+    best_score: Optional[Tuple[int, int, int, int]] = None
+    last_error: Optional[Exception] = None
+    delimiters: List[str] = [",", ";", "\t", "|"]
+
+    for skiprows in range(max_skip + 1):
+        for delimiter in delimiters:
+            try:
+                candidate = pd.read_csv(
+                    io.StringIO(text),
+                    sep=delimiter,
+                    skiprows=skiprows,
+                )
+            except Exception as exc:
+                last_error = exc
+                continue
+
+            if candidate.shape[1] == 0:
+                continue
+            headers = [str(col).strip() for col in candidate.columns]
+            named_headers = sum(
+                1
+                for header in headers
+                if header
+                and header.lower() not in {"nan", "none"}
+                and not re.match(r"^unnamed:\s*\d+", header, flags=re.IGNORECASE)
+            )
+            score = (
+                int(candidate.shape[1]),
+                named_headers,
+                int(candidate.shape[0]),
+                -skiprows,
+            )
+            if best_score is None or score > best_score:
+                best_df = candidate
+                best_score = score
+
+    if best_df is None:
+        raise ValueError(str(last_error or "CSV 无有效表格结构"))
+    return best_df
+
+
 def _is_empty_cell(val: object) -> bool:
     if val is None:
         return True
@@ -249,7 +301,7 @@ def read_dataframe_with_meta(
         last_err = None
         for enc in ordered_candidates:
             try:
-                df = pd.read_csv(io.BytesIO(raw_bytes), encoding=enc)
+                df = _read_csv_with_recovery(raw_bytes, enc)
                 df, was_unnamed = _clean_dataframe_structure(df)
                 display_enc = "GBK / GB18030" if enc == "gb18030" else enc.upper()
                 return df, display_enc, was_unnamed, [], None
