@@ -26,15 +26,15 @@
 ## 回执：T1 体检和清洗单测
 
 - 分支：`test/T1-profiler-cleaner`
-- 提交：`3d37789`（新增 profiler / cleaner 单测）；本回执单独提交
+- 提交：`3d37789`（新增 profiler / cleaner 单测）、`635d540`（补充异常值忽略列覆盖）；本回执单独提交
 - 变更文件：
   - `backend/tests/test_profiler.py`
   - `backend/tests/test_cleaner.py`
 - 验收命令与结果：
   - `cd backend; .\.venv\Scripts\python.exe -m pytest tests/test_profiler.py tests/test_cleaner.py --cov=app.services.profiler --cov=app.services.cleaner --cov-report=term-missing -q`
-    → 通过，`51 passed, 4 xfailed in 2.24s`；`profiler.py` 行覆盖率 **94%**，`cleaner.py` 行覆盖率 **95%**。
+    → 通过，`52 passed, 4 xfailed in 2.24s`；`profiler.py` 行覆盖率 **94%**，`cleaner.py` 行覆盖率 **95%**。
   - `cd backend; .\.venv\Scripts\python.exe -m pytest -q`
-    → 通过，`53 passed, 4 xfailed in 2.06s`；全量后端测试无失败，T0 冒烟测试继续通过。
+    → 通过，`54 passed, 4 xfailed in 2.30s`；全量后端测试无失败，T0 冒烟测试继续通过。
 - 发现的算法/业务 Bug：
   - **BUG-T1-01**（对应 P1-3）：整数编码的分组列在 `infer_column_role` 中先进入 numeric 分支，`"分组"` 列被推断为 `numeric`。复现：`infer_column_role("分组", pd.Series([1,1,2,2,3,3]), False, 6)` 返回 `numeric`，期望 `group`。已用 strict xfail 登记，未修。
   - **BUG-T1-02**（对应 P1-4）：规律循环的整数实验因子被误判为 `replicate_id`。复现：`dose = [1,2,3,1,2,3,1,2,3]` 返回 `replicate_id`，期望 `numeric` 且不得被自动剔除。已用 strict xfail 登记，未修。
