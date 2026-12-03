@@ -384,3 +384,21 @@
 - 遗留问题：
   - GitHub Actions 远程运行状态待推送授权后补验。
   - A11 是总体结论为 CONDITIONAL PASS 的唯一验收项原因；其余硬性检查均已通过。
+
+## v0.5.1
+
+## 回执：R0 推送与远程 CI 补验
+
+- 分支：`ci/R0-remote-fix`
+- 提交：待合并时记录
+- 变更文件：
+  - `docs/ACCEPTANCE_REPORT.md`
+  - `docs/plan/RECEIPTS.md`
+- 门禁：Q6（v0.5.0 部分）
+- 验收命令与结果：
+  - `git push origin main:release/v0.5.1` → 成功创建远程集成分支，未推送或改写 `master`。
+  - `gh run watch 47069236441 --exit-status` → 通过，CI overall conclusion=`success`。
+  - `gh run view 47069236441 --json status,conclusion,url,jobs` → Backend (Python 3.11)、Backend (Python 3.12)、Frontend、Docker images 四个 job 全部 success。
+- 运行 URL：https://github.com/acdemi/dirty-data-savior/actions/runs/47069236441
+- 发现的算法/业务 Bug：无。
+- 遗留问题：无；v0.5.0 的 A11 已关闭。
