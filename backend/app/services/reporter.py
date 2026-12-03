@@ -265,18 +265,13 @@ def _fmt_num(value: Any, digits: int = 4) -> str:
     return f"{rounded:.{digits}f}"
 
 
-def _fmt_pct(value: Any, digits: int = 2) -> str:
-    rounded = _round_or_none(value, digits + 4)
-    if rounded is None:
-        return "N/A"
-    return f"{rounded * 100:.{digits}f}%"
-
-
-def _fmt_num(value: Any, digits: int = 4) -> str:
-    rounded = _round_or_none(value, digits)
-    if rounded is None:
-        return "N/A"
-    return f"{rounded:.{digits}f}"
+def _p_value_below_alpha(value: Any, alpha: float = 0.05) -> bool:
+    """仅将可解析且严格小于显著性水平的 P 值归入显著结果。"""
+    try:
+        p_value = float(value)
+    except (TypeError, ValueError):
+        return False
+    return p_value == p_value and p_value < alpha
 
 
 def build_compact_summary(req: ReportRequest) -> Dict[str, Any]:
@@ -345,7 +340,7 @@ def build_compact_summary(req: ReportRequest) -> Dict[str, Any]:
             "is_significant": t.get("is_significant"),
             "conclusion": t.get("conclusion"),
         }
-        if t.get("is_significant"):
+        if t.get("is_significant") and _p_value_below_alpha(t.get("p_value")):
             significant_tests.append(entry)
         else:
             insignificant_tests.append(entry)
@@ -358,7 +353,7 @@ def build_compact_summary(req: ReportRequest) -> Dict[str, Any]:
             continue
         sig_lbl = gs.get("sig_label", "-")
         p_val = gs.get("p_value")
-        is_sig = sig_lbl in ("*", "**", "***")
+        is_sig = sig_lbl in ("*", "**", "***") and _p_value_below_alpha(p_val)
         entry = {
             "method": f"Welch's t-test (vs 对照组 {ctrl_grp})",
             "group_col": f"{grp_col_name}={gs.get('group')}",
@@ -730,13 +725,12 @@ async def stream_diagnostic_report(req: ReportRequest) -> AsyncGenerator[str, No
         f"```json\n{json.dumps(compact_summary, ensure_ascii=False, indent=2)}\n```"
     )
 
-    client = AsyncOpenAI(
-        api_key=api_key,
-        base_url=base_url,
-        timeout=45.0,
-    )
-
     try:
+        client = AsyncOpenAI(
+            api_key=api_key,
+            base_url=base_url,
+            timeout=45.0,
+        )
         response = await client.chat.completions.create(
             model=model_name,
             messages=[
