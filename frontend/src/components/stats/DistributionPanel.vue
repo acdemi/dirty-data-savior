@@ -186,7 +186,8 @@ import { computed, ref, watch } from 'vue'
 import { runDistributionAnalysis } from '../../api/client.js'
 import StatsTable from './StatsTable.vue'
 import StatsChartCard from './StatsChartCard.vue'
-import { fmtNum, fmtP, pValueClass } from './shared/statsFormat.js'
+import { fmtInt, fmtNum, fmtP, pValueClass } from './shared/statsFormat.js'
+import { firstEmptyValue, suggestPanelPreset } from './shared/autoPreset.js'
 
 const props = defineProps({
   fileId: { type: String, required: true },
@@ -226,8 +227,8 @@ const selectedResult = computed(() =>
 
 const summaryColumns = [
   { key: 'metric', label: '指标', align: 'left' },
-  { key: 'n', label: 'n', align: 'right' },
-  { key: 'missing', label: '缺失', align: 'right' },
+  { key: 'n', label: 'n', align: 'right', format: (row) => fmtInt(row.n) },
+  { key: 'missing', label: '缺失', align: 'right', format: (row) => fmtInt(row.missing) },
   { key: 'mean', label: 'Mean', align: 'right', format: (row) => fmtNum(row.mean, 4) },
   { key: 'sd', label: 'SD', align: 'right', format: (row) => fmtNum(row.sd, 4) },
   { key: 'skewness', label: '偏度', align: 'right', format: (row) => fmtNum(row.skewness, 3) },
@@ -324,17 +325,19 @@ const histogramOption = computed(() => {
   return {
     animation: false,
     tooltip: { trigger: 'axis' },
-    legend: { top: 0, data: ['频数', '正态 PDF'] },
-    grid: { left: 55, right: 62, top: 44, bottom: 48 },
+    legend: { top: 6, data: ['频数', '正态 PDF'] },
+    grid: { left: 62, right: 72, top: 58, bottom: 64, containLabel: true },
     xAxis: {
       type: 'category',
       data: midpoints,
       name: '取值',
+      nameLocation: 'middle',
+      nameGap: 36,
       axisLabel: { formatter: (value) => Number(value).toFixed(2) },
     },
     yAxis: [
-      { type: 'value', name: '频数', minInterval: 1 },
-      { type: 'value', name: '概率密度', splitLine: { show: false } },
+      { type: 'value', name: '频数', nameLocation: 'middle', nameGap: 46, minInterval: 1 },
+      { type: 'value', name: '概率密度', nameLocation: 'middle', nameGap: 52, splitLine: { show: false } },
     ],
     series: [
       {
@@ -369,10 +372,22 @@ const qqOption = computed(() => {
         return `${params.seriesName}<br/>理论分位数：${fmtNum(point[0], 4)}<br/>样本分位数：${fmtNum(point[1], 4)}`
       },
     },
-    legend: { top: 0, data: ['样本 Q-Q 点', '正态参考线'] },
-    grid: { left: 58, right: 30, top: 44, bottom: 48 },
-    xAxis: { type: 'value', name: '理论分位数' },
-    yAxis: { type: 'value', name: '样本分位数' },
+    legend: { top: 6, left: 'center', data: ['样本 Q-Q 点', '正态参考线'] },
+    grid: { left: 72, right: 36, top: 58, bottom: 64, containLabel: true },
+    xAxis: {
+      type: 'value',
+      name: '理论分位数',
+      nameLocation: 'middle',
+      nameGap: 38,
+      nameTextStyle: { color: '#64748b', fontSize: 11 },
+    },
+    yAxis: {
+      type: 'value',
+      name: '样本分位数',
+      nameLocation: 'middle',
+      nameGap: 52,
+      nameTextStyle: { color: '#64748b', fontSize: 11 },
+    },
     series: [
       {
         name: '样本 Q-Q 点',
@@ -401,5 +416,15 @@ watch(chartMetric, (next) => {
 watch(
   () => [props.datasetKey, props.groupCol, (props.groups || []).join('\u0000')],
   resetPanel,
+)
+
+watch(
+  () => [props.datasetKey, props.columnsInfo],
+  () => {
+    const preset = suggestPanelPreset('distribution', props.columnsInfo, props.groupCol, props.groups)
+    selectedMetrics.value = firstEmptyValue(selectedMetrics.value, preset.metrics, true)
+    if (!chartMetric.value && selectedMetrics.value.length) chartMetric.value = selectedMetrics.value[0]
+  },
+  { immediate: true },
 )
 </script>

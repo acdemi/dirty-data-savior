@@ -151,6 +151,7 @@ import { runRegressionAnalysis } from '../../api/client.js'
 import StatsTable from './StatsTable.vue'
 import StatsChartCard from './StatsChartCard.vue'
 import { fmtNum, fmtP, fmtPercent, pValueClass, significanceText } from './shared/statsFormat.js'
+import { firstEmptyValue, suggestPanelPreset } from './shared/autoPreset.js'
 
 const props = defineProps({
   fileId: { type: String, required: true },
@@ -441,6 +442,12 @@ watch(
 watch(() => props.metricColumns, (cols) => {
   if (targetY.value && !cols.includes(targetY.value)) targetY.value = ''
   selectedXs.value = selectedXs.value.filter((x) => cols.includes(x))
+  const preset = suggestPanelPreset(
+    'regression',
+    props.columnsInfo || cols.map((name) => ({ name, suggested_role: 'numeric' })),
+  )
+  targetY.value = firstEmptyValue(targetY.value, preset.targetY)
+  selectedXs.value = firstEmptyValue(selectedXs.value, preset.features, true)
 })
 
 defineExpose({})

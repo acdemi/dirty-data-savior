@@ -230,7 +230,8 @@ import { computed, ref, watch } from 'vue'
 import { runTTestAnalysis } from '../../api/client.js'
 import StatsTable from './StatsTable.vue'
 import StatsChartCard from './StatsChartCard.vue'
-import { fmtNum, fmtP, pValueClass, significanceText } from './shared/statsFormat.js'
+import { fmtCi, fmtInt, fmtNum, fmtP, pValueClass, significanceText } from './shared/statsFormat.js'
+import { firstEmptyValue, suggestPanelPreset } from './shared/autoPreset.js'
 
 const props = defineProps({
   fileId: { type: String, required: true },
@@ -293,9 +294,7 @@ function statisticText(item) {
 }
 
 function ciText(item) {
-  const low = item?.ci_low === null || item?.ci_low === undefined ? '−∞' : fmtNum(item.ci_low, 4)
-  const high = item?.ci_high === null || item?.ci_high === undefined ? '∞' : fmtNum(item.ci_high, 4)
-  return `[${low}, ${high}]`
+  return fmtCi(item?.ci_low, item?.ci_high, 4)
 }
 
 const methodColumns = [
@@ -315,7 +314,7 @@ const methodRows = computed(() => {
 
 const summaryColumns = [
   { key: 'name', label: '分组/差值', align: 'left' },
-  { key: 'n', label: 'n' },
+  { key: 'n', label: 'n', format: (row) => fmtInt(row.n) },
   { key: 'mean', label: 'Mean', format: (row) => fmtNum(row.mean, 4) },
   { key: 'sd', label: 'SD', format: (row) => fmtNum(row.sd, 4) },
   { key: 'median', label: 'Median', format: (row) => fmtNum(row.median, 4) },
@@ -677,6 +676,19 @@ watch(metricColumns, (columns) => {
   if (metricA.value && !valid.has(metricA.value)) metricA.value = ''
   if (metricB.value && !valid.has(metricB.value)) metricB.value = ''
 })
+
+watch(
+  () => [props.datasetKey, props.columnsInfo, props.groupCol, (props.groups || []).join('\u0000')],
+  () => {
+    const preset = suggestPanelPreset('ttest', props.columnsInfo, props.groupCol, props.groups)
+    metric.value = firstEmptyValue(metric.value, preset.metric)
+    metricA.value = firstEmptyValue(metricA.value, preset.metricA)
+    metricB.value = firstEmptyValue(metricB.value, preset.metricB)
+    groupA.value = firstEmptyValue(groupA.value, preset.groupA)
+    groupB.value = firstEmptyValue(groupB.value, preset.groupB)
+  },
+  { immediate: true }
+)
 
 defineExpose({ runAnalysis })
 </script>

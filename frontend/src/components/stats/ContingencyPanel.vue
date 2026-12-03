@@ -186,7 +186,8 @@ import { computed, ref, watch } from 'vue'
 import { runContingencyAnalysis } from '../../api/client.js'
 import StatsChartCard from './StatsChartCard.vue'
 import StatsTable from './StatsTable.vue'
-import { fmtNum, fmtP, pValueClass, sigText } from './shared/statsFormat.js'
+import { fmtInt, fmtNum, fmtP, pValueClass, sigText } from './shared/statsFormat.js'
+import { firstEmptyValue, suggestPanelPreset } from './shared/autoPreset.js'
 
 const props = defineProps({
   fileId: { type: String, required: true },
@@ -257,7 +258,7 @@ const testColumns = [
   },
   { key: 'statistic', label: '统计量 / OR', format: (row) => fmtNum(row.statistic, 6) },
   { key: 'p_value', label: 'P 值', format: (row) => fmtP(row.p_value) },
-  { key: 'dof', label: 'df', format: (row) => (row.dof === null || row.dof === undefined ? '—' : String(row.dof)) },
+  { key: 'dof', label: 'df', format: (row) => (row.dof === null || row.dof === undefined ? '—' : fmtInt(row.dof)) },
   { key: 'sig_label', label: '显著性', align: 'center', format: (row) => sigText(row.sig_label) || '—' },
 ]
 
@@ -306,7 +307,7 @@ function rowTotal(rowIndex) {
 
 function formatMatrixValue(value) {
   if (value === null || value === undefined) return '—'
-  if (matrixMode.value === 'observed') return String(value)
+  if (matrixMode.value === 'observed') return fmtInt(value)
   if (matrixMode.value === 'row_pct' || matrixMode.value === 'col_pct') {
     return `${(Number(value) * 100).toFixed(1)}%`
   }
@@ -390,8 +391,11 @@ watch(
     )
     if (rowCol.value && !available.has(rowCol.value)) rowCol.value = ''
     if (colCol.value && !available.has(colCol.value)) colCol.value = ''
+    const preset = suggestPanelPreset('contingency', columns, props.groupCol, props.groups)
+    rowCol.value = firstEmptyValue(rowCol.value, preset.rowCol)
+    colCol.value = firstEmptyValue(colCol.value, preset.colCol)
   },
-  { deep: true }
+  { deep: true, immediate: true }
 )
 
 defineExpose({ runAnalysis })
