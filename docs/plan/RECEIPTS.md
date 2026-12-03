@@ -1030,3 +1030,25 @@
 - 发现的阻断问题：无。
 - 遗留问题：双视口视觉终验由 U6 统一执行。
 - 未推送。
+
+### 回执：U3 统计工作台与九面板统一升级（门禁 U-G2、U-G3、U-G4）
+
+- 分支：`ui/U3-stats-workbench`
+- 提交：`8591992`
+- 变更文件：`AnalysisPanel.vue`、9 个统计面板、
+  `shared/autoPreset.js` 与 `shared/__tests__/autoPreset.spec.js`。
+- 验收命令与结果：
+  - `cd frontend; npm run verify` → 16 SFC、11 个测试文件、
+    54 个 Vitest 用例、production build 与 `check:build` 通过。
+  - 专项 Vitest → 3 个测试文件、18 个用例通过。
+  - `git diff dc4f3b2..HEAD -- backend/` → 空。
+- U-G2：Tab2 改为 240px 可折叠左栏 + 右侧主画布，小屏为顶部方法菜单；
+  分组筛选收为紧凑条。
+- U-G3：3 组 9 方法、运行绿点、选型向导、9 面板统一结论横幅；
+  `autoPreset.js` 对 9 类分析提供默认变量/分组，不自动运行且不覆盖用户选择。
+- U-G4：T 检验 CI 使用 `fmtCi`；计数列整数格式；Q-Q 图例/轴名与直方图
+  双轴留白修复；分组芯片支持完整换行。
+- `datasetReset.spec.js` 与 `v1Precision.spec.js` 全部保持通过。
+- 发现的 P0/P1 问题：无。
+- 遗留问题：双视口视觉终验由 U6 执行。
+- 未推送。
