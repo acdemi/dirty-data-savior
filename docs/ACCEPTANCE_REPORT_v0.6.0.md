@@ -1,21 +1,19 @@
 # Dirty Data Savior v0.6.0 独立验收报告
 
-> 验收日期：2026-12-03  
-> 验收分支：`qa/V9-acceptance`  
-> 验收提交：`6ecf02d53c36a846c3b268e1d54985878c7422da`  
-> 远程分支：`origin/release/v0.6.0`  
+> 验收日期：2026-12-03
+> 验收分支：`qa/V9-acceptance`
+> 验收提交：`6ecf02d53c36a846c3b268e1d54985878c7422da`
+> 远程分支：`origin/release/v0.6.0`
 > 验收角色：未参与 V1–V8 开发的独立验收 Agent
 
 ## 1. 结论
 
-**CONDITIONAL PASS**
+**PASS**
 
 后端回归、统计数值、API 全链路、真实脏数据、文档、依赖契约和远程 CI 均通过。
-唯一未完成的实机证据是 X12 中“上传多 Sheet XLSX 后在浏览器切换 Sheet”：
-当前 Chrome 扩展未启用文件 URL 访问权限，浏览器文件选择器被扩展在页面层拦截。
-该限制属于验收工具环境，不是产品 5xx 或业务失败；后端上传/切换 API 已独立通过，
-前端 10 个 dataset reset 用例也已通过。因此功能实现未发现阻断缺陷，但该条浏览器
-证据仍保留为条件项。
+X12 的原生扩展文件选择器受文件 URL 权限限制；第二轮改用独立 CDP 浏览器直接注入
+两 Sheet XLSX，完成“上传 → 运行统计 → 切换 Sheet → 全量重置”的实机补验。切换后
+指标选择为 0、运行按钮禁用、可见结果表为 0，截图见 §5。X1–X14 已全部通过。
 
 ## 2. 验收环境
 
@@ -44,7 +42,7 @@
 | X9 | M6 | PASS | Logit 系数、SE、Wald p、OR/95% CI、McFadden 伪 R²、ROC/AUC 与 statsmodels/sklearn 对拍通过；完美分离返回 `error_detail`，无未捕获异常 |
 | X10 | M7 | PASS | 无 Key 报告包含 T 检验、列联表、双因素 ANOVA、分布诊断、逻辑回归摘要；恶意列名被 HTML 转义；ZIP 含 CSV、报告、JSON/CSV 摘要和审计文件 |
 | X11 | 真实脏数据 | PASS | 5000 行、364487 B、GBK、前言行、中文括号列名、混合单位、`未检出`/`ND`/`N/A`、零方差列、二分类结局、双分类因子；上传/清洗/9 个统计接口/报告/ZIP 全程无 5xx、统计接口无 `error_detail` |
-| X12 | UI 验货 | **CONDITIONAL** | T 检验、卡方、双因素 ANOVA、分布 Q-Q、逻辑回归均在真实浏览器运行并截图；折叠态导出自动展开图表，TSV/Markdown 复制显示成功反馈；应用 console error 为 0。多 Sheet 上传切换被 Chrome 扩展文件访问权限拦截，见 §5 |
+| X12 | UI 验货 | PASS | T 检验、卡方、双因素 ANOVA、分布 Q-Q、逻辑回归均在真实浏览器运行并截图；折叠态导出自动展开图表，TSV/Markdown 复制显示成功反馈；独立 CDP 浏览器完成两 Sheet XLSX 上传、运行分布诊断并切到“实验二”，9 面板结果、指标选择和分组状态全量重置；应用 console error 为 0 |
 | X13 | M8 | PASS | README 链接 `checked=4, missing=0`；实际路由 19、文档 19、缺失 0、多余 0；审计 §11 抽查 4 条 SHA 和测试名均有效 |
 | X14 | M9 | PASS | GitHub Actions run `47106131830` 对应 `6ecf02d`：Backend 3.11、Backend 3.12、Frontend、Docker images 四个 job 全部 success |
 
@@ -170,7 +168,7 @@ JOB=Docker images success
 运行地址：
 <https://github.com/acdemi/dirty-data-savior/actions/runs/47106131830>
 
-## 5. X12 UI 细节与条件项
+## 5. X12 UI 细节与结果
 
 实机完成：
 
@@ -181,6 +179,10 @@ JOB=Docker images success
 - 逻辑回归：`outcome ~ growth_rate + water_ml`，OR/95% CI、Wald p、McFadden、ROC/AUC、混淆矩阵正常渲染。
 - 折叠 Q-Q 图点击“导出高清 PNG”后自动展开并恢复图表卡片，符合“自动先展开再导出”门禁。
 - 复制 TSV 后按钮显示“已复制 TSV”；复制 Markdown 后按钮显示“已复制 Markdown”。
+- 独立 CDP 浏览器注入两 Sheet XLSX：上传后为 `实验一`（6 行），运行分布诊断，
+  再切换到 `实验二`（8 行）。返回统计工作台后当前 Sheet 为“实验二”，
+  分布诊断指标选择 `0/2`、运行按钮禁用、可见结果表为 0，证明 `datasetKey`
+  触发的全量重置已实机生效。
 - 应用自身 console error：`[]`。
 
 截图：
@@ -190,15 +192,16 @@ JOB=Docker images success
 - [X12 列联表](images/acceptance-v0.6.0/X12-contingency.png)
 - [X12 双因素 ANOVA](images/acceptance-v0.6.0/X12-twoway-anova.png)
 - [X12 逻辑回归](images/acceptance-v0.6.0/X12-logistic.png)
+- [X12 多 Sheet 切换后全量重置](images/acceptance-v0.6.0/X12-multisheet-reset.png)
 
-条件项：
+多 Sheet 补验方式：
 
-- Chrome Codex extension 返回：需在 `chrome://extensions` 启用
-  “Allow access to file URLs” 才能用文件选择器上传。验收未修改该浏览器权限。
-- 作为补充，后端真实上传两 Sheet XLSX 并调用 `/api/switch-sheet` 成功：
-  `4 -> 6` 行、Sheet 名称由 `实验一` 切换为 `实验二`。
-- 前端 `datasetReset.spec.js` 的 10 个 reset 用例在 `npm run verify` 中全部通过，
-  覆盖 datasetKey 变化时面板结果、分组选择及父级徽章清理。
+- 使用独立 headless Chrome 的 CDP 端点启动验收页面，未修改用户 Chrome 扩展权限。
+- 通过 `DOM.setFileInputFiles` 将两 Sheet XLSX 注入隐藏文件输入，绕开原生文件选择器。
+- 在浏览器中运行分布诊断，然后通过页面 Sheet 选择器切换到“实验二”并返回统计页。
+- 断言：Sheet 名称 `实验二`、分析行数 8、指标选择 `0/2`、运行按钮禁用、
+  可见结果表 0。截图：`X12-multisheet-reset.png`。
+- 前端 `datasetReset.spec.js` 的 10 个 reset 用例在 `npm run verify` 中全部通过。
 
 ## 6. 缺陷与遗留风险
 
@@ -210,11 +213,10 @@ JOB=Docker images success
 2. 干净环境的一处常数样本触发 SciPy Shapiro `Input data has range zero` 警告，
    测试仍通过，服务已返回退化提示。
 3. 本地清华 PyPI 镜像滞后于官方索引；使用镜像的离线/内网部署需同步或改用官方索引。
-4. X12 多 Sheet 浏览器切换证据受 Chrome 扩展文件访问权限影响，建议协调者
-   在启用该权限的浏览器中补一张“切换 Sheet 后统计面板全量重置”截图。
+4. X12 原生扩展文件选择器仍受文件 URL 权限影响；本轮已用独立 CDP 浏览器
+   注入文件完成同等实机验证。
 
 ## 7. 最终判定
 
-**CONDITIONAL PASS**：v0.6.0 的核心功能、统计正确性、真实脏数据闭环、文档和远程
-CI 均达到验收要求；仅有一个浏览器工具权限导致的 UI 证据缺口，不影响已观测功能，
-但按 X12 的严格“实机切换 Sheet”要求不能记为完全 PASS。
+**PASS**：v0.6.0 的核心功能、统计正确性、真实脏数据闭环、UI 操作、文档和远程
+CI 均达到验收要求；X1–X14 全部通过。
