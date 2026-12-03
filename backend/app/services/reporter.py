@@ -19,24 +19,27 @@ SYSTEM_PROMPT = """你是一名资深数据分析师与工程排查专家。请�
 【强约束规则（必须严格遵守）】
 1. 防幻觉铁律：报告中引用的所有具体数值（行数、缺失值、均值、中位数、标准差、极值、相关系数 r、检验统计量 t/F、P 值等）必须 100% 严格来自提供的 JSON 摘要，严禁编造任何未出现在摘要中的数字或字段名！
 2. 如果某项数据为空（如未执行清洗、无强相关字段对、或无显著性检验结果），请如实指出“当前数据未触发该项或无对应特征”，严禁臆造。
-3. 输出必须严格按照以下 4 个 Markdown 二级标题章节组织，不要增删一级/二级章节结构：
+3. 输出必须严格按照以下 5 个 Markdown 二级标题章节组织，不要增删一级/二级章节结构：
 
 ## 一、数据质量与清洗评估
 - 点评原始数据的质量状况（总行数、列数、缺失值、重复行及脏数据来源推断）。
 - 评估清洗操作（去重、缺失值填补、离群值截断/剔除）对样本量及数据完整性的具体影响。
 
-## 二、核心统计发现
+## 二、分析限制说明
+- 如实说明默认分析未执行、无法计算或已跳过的项目；仅可引用 JSON 摘要中的 analysis_warnings。
+
+## 三、核心统计发现
 - 解读核心数值字段的分布特征（对比均值与中位数判断偏态情况、结合标准差和极值评估波动幅度）。
 - 解读绝对值 > 0.5 的强相关字段对（说明正/负相关方向及潜在业务/物理耦合机理）。
 - 解读分组显著性检验结果（重点指出 p < 0.05 的显著差异项及其统计含义）。
 
-## 三、异常与潜在风险排查建议
+## 四、异常与潜在风险排查建议
 - 针对清洗日志与分布中暴露的缺失值、离群极值或异常波动，从【业务流程】、【传感器/硬件设备】、【数据采集与ETL传输端】三个维度给出具体可落地的工程排查方向。
 
-## 四、下一步分析建议
+## 五、下一步分析建议
 - 基于当前数据特征（如时间序列列、分类维度、数值特征），给出 2~4 条具体的后续建模、深入归因或监控预警建议。
 
-【深度统计引用要求】若输入 JSON 含 deep_statistics 字段，必须在第二章直接引用其中的精确数值：回归模型的 R²、调整后 R²、整体 F 检验 p 值、VIF（> 10 时必须明确指出多重共线性风险）、一元线性与二次多项式拟合公式对比、ANOVA 的 η² 效应量与解释比例、Tukey HSD 字母标记、Top 相关系数 r 与 r²、PCA 各主成分方差解释率与主导载荷指标。严禁改写、四舍五入到不同位数或自行推算这些数值。
+【深度统计引用要求】若输入 JSON 含 deep_statistics 字段，必须在第三章直接引用其中的精确数值：回归模型的 R²、调整后 R²、整体 F 检验 p 值、VIF（> 10 时必须明确指出多重共线性风险）、一元线性与二次多项式拟合公式对比、ANOVA 的 η² 效应量与解释比例、Tukey HSD 字母标记、Top 相关系数 r 与 r²、PCA 各主成分方差解释率与主导载荷指标。严禁改写、四舍五入到不同位数或自行推算这些数值。
 """
 
 
@@ -430,11 +433,20 @@ def build_compact_summary(req: ReportRequest) -> Dict[str, Any]:
     # 按相关系数绝对值降序排列
     strong_correlations.sort(key=lambda x: abs(x["pearson_r"]), reverse=True)
 
+    analyzed_rows = analysis.get("rows")
+    if analyzed_rows is None:
+        analyzed_rows = analysis.get("filtered_rows")
+    if analyzed_rows is None:
+        analyzed_rows = (req.after_stats or {}).get("rows")
+    if analyzed_rows is None:
+        analyzed_rows = (req.before_stats or {}).get("rows")
+
     compact = {
         "filename": req.filename,
         "data_source": analysis.get("source", "unknown"),
-        "analyzed_rows": analysis.get("rows") or analysis.get("filtered_rows", 0),
-        "column_types": analysis.get("column_types", {}),
+        "analyzed_rows": analyzed_rows,
+        "column_types": analysis.get("column_types") or {},
+        "analysis_warnings": analysis.get("warnings") or [],
         "cleaning_summary": {
             "executed": bool(req.clean_logs),
             "before_stats": req.before_stats,
@@ -458,7 +470,9 @@ def _build_fallback_markdown(summary: Dict[str, Any], reason_tag: str = "演示�
     无 API Key 或规则兜底模式下，严格基于传入的统计摘要 JSON 动态拼装一份结构化 Markdown 报告。
     """
     filename = _escape_md_inline(summary.get("filename", "未命名文件"))
-    rows = summary.get("analyzed_rows", 0)
+    rows = summary.get("analyzed_rows")
+    if rows is None:
+        rows = 0
     col_types = summary.get("column_types") or {}
     num_cols = col_types.get("numeric") or []
     dt_cols = col_types.get("datetime") or []
@@ -500,16 +514,27 @@ def _build_fallback_markdown(summary: Dict[str, Any], reason_tag: str = "演示�
             f"- **当前分析数据源**：直接基于原始数据（共 **{rows}** 行）执行统计分析，尚未触发清洗流水线。"
         )
 
-    lines.append(
-        f"- **字段语义结构**：共识别出数值分析列 **{len(num_cols)}** 个（{', '.join(f'`{_escape_md_inline(c)}`' for c in num_cols) or '无'}）、时间序列列 **{len(dt_cols)}** 个（{', '.join(f'`{_escape_md_inline(c)}`' for c in dt_cols) or '无'}）、分组类别列 **{len(cat_cols)}** 个（{', '.join(f'`{_escape_md_inline(c)}`' for c in cat_cols) or '无'}），并自动剔除了 **{len(id_cols)}** 个自增/主键列（{', '.join(f'`{_escape_md_inline(c)}`' for c in id_cols) or '无'}）。"
-    )
+    if col_types:
+        lines.append(
+            f"- **字段语义结构**：共识别出数值分析列 **{len(num_cols)}** 个（{', '.join(f'`{_escape_md_inline(c)}`' for c in num_cols) or '无'}）、时间序列列 **{len(dt_cols)}** 个（{', '.join(f'`{_escape_md_inline(c)}`' for c in dt_cols) or '无'}）、分组类别列 **{len(cat_cols)}** 个（{', '.join(f'`{_escape_md_inline(c)}`' for c in cat_cols) or '无'}），并自动剔除了 **{len(id_cols)}** 个自增/主键列（{', '.join(f'`{_escape_md_inline(c)}`' for c in id_cols) or '无'}）。"
+        )
+    else:
+        lines.append("- **字段语义结构**：未执行默认分析。")
 
     if clean_logs:
         lines.append("- **清洗执行审计摘要**：")
         for log_item in clean_logs:
             lines.append(f"  - {_escape_md_inline(log_item)}")
 
-    lines.extend(["", "## 二、核心统计发现", ""])
+    lines.extend(["", "## 二、分析限制说明", ""])
+    warnings = summary.get("analysis_warnings") or []
+    if warnings:
+        for warning in warnings:
+            lines.append(f"- {_escape_md_inline(warning)}")
+    else:
+        lines.append("- 默认分析未记录额外限制。")
+
+    lines.extend(["", "## 三、核心统计发现", ""])
 
     if desc_list:
         lines.append("### 1. 数值指标分布特征")
@@ -709,7 +734,7 @@ def _build_fallback_markdown(summary: Dict[str, Any], reason_tag: str = "演示�
     lines.extend(
         [
             "",
-            "## 三、异常与潜在风险排查建议",
+            "## 四、异常与潜在风险排查建议",
             "",
             "1. **数据采集与传输链路排查（针对缺失值与重复行）**：",
             "   - 若清洗日志中出现高频缺失或整行重复，建议核查上游业务表导出脚本、消息队列（Kafka/MQTT）重发机制或网关断网重连时的幂等去重逻辑。",
@@ -718,7 +743,7 @@ def _build_fallback_markdown(summary: Dict[str, Any], reason_tag: str = "演示�
             "3. **类别分布失衡风险**：",
             "   - 对检出 $p < 0.05$ 显著差异的分组维度，需确认不同组别的采样时间窗口与外部工况是否一致，防止混杂因子导致辛普森悖论。",
             "",
-            "## 四、下一步分析建议",
+            "## 五、下一步分析建议",
             "",
             "1. **构建自动化质量门禁**：将本次确认有效的清洗规则（去重 + 缺失插补 + 离群边界阈值）固化到日常 ETL 流水线入库前的校验节点。",
             "2. **多维交叉与时序下钻**：结合可视化工作台中的箱线图与时序趋势图，针对拐点时间段或高方差分组做进一步根因下钻分析。",

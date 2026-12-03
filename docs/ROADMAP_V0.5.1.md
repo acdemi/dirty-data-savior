@@ -30,7 +30,7 @@
 | P1-1 到 P1-4 | 解析层与字段语义 | v0.5.0 已修（BUG-T1-01 到 T1-04） | 只回填状态 |
 | **P1-5** | 未执行的比较被标成 `ns`，比较次数虚高 | **未修**（`stats_engine.py` 里 `_sig_label(None)` 返回 `"ns"`；L1182 按 `len(comparisons)` 计数） | R1 |
 | **P1-6** | `/api/analyze` 把算不出的相关系数写成 0.0 | **未修**（`analyzer.py` L200/L205/L212 是 `val = 0.0`；响应没有 warnings 通道） | R1 |
-| **P1-7** | `/api/analyze` 是死链路，报告里字段计数为 0、`analyzed_rows` 为 0 | **未修**（`analyzeDataFile` 没有调用方；`App.vue` 的 `onDataAnalyzed` 没有绑定） | R2 |
+| **P1-7** | `/api/analyze` 是死链路，报告里字段计数为 0、`analyzed_rows` 为 0 | **已修**（R2：自动接入默认分析、报告回退与竞态保护） | R2 |
 | **P1-8** | 报告 `v-html` 没有消毒，可以 XSS | **未修**（`ReportPanel.vue` L131/L183） | R3 |
 | **P1-9** | 切换 Sheet 后 `file_id` 不变，面板继续显示旧表结果 | **未修** | R4 |
 | A11（v0.5.0） | 远程 GitHub Actions 没有运行记录 | 待补验 | R0 |
@@ -409,7 +409,7 @@ docs/CURRENT_STATE_AUDIT.md、docs/ROADMAP_TO_ACCEPTANCE.md §1。
 | R1 | Q1 Q2 | ✅ 已合并 | fix/R1-stats-guards | f888534 | 124 passed；总覆盖 92%、stats_engine 88%；无 xfail/skip |
 | R3 | Q4 | ✅ 已合并 | fix/R3-report-xss | bc97fa1 | 124 passed；reporter 88%；25 前端测试；8 类 XSS 载荷已覆盖 |
 | R4 | Q5 | ✅ 已合并 | fix/R4-sheet-reset | 6a57e31 | 30 前端测试；多 Sheet 切表清空与重新分析 200 |
-| R2 | Q3 | ⬜ | | | |
+| R2 | Q3 | ✅ 已通过本地验收 | fix/R2-analyze-to-report | 72da77a | 129 后端测试；33 前端测试；两份示例直接生成报告 |
 | R5 | Q7 Q8 | ⬜ | | | |
 | R6 | Q0–Q8 | ⬜ | | | |
 | 推送 | — | ⬜ | `release/v0.5.1` | | 每波合并后推送 |
