@@ -21,6 +21,12 @@ export function fmtInt(v) {
   return String(Math.round(Number(v)))
 }
 
+/** 置信区间格式化：任一端无效或非有限时整体显示破折号 */
+export function fmtCi(low, high, digits = 4) {
+  if (!isFiniteNumber(low) || !isFiniteNumber(high)) return '—'
+  return `[${fmtNum(low, digits)}, ${fmtNum(high, digits)}]`
+}
+
 /** P 值格式化：小于 0.001 输出 '< 0.001'，否则保留 4 位小数 */
 export function fmtP(v) {
   if (!isFiniteNumber(v)) return '—'

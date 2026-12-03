@@ -1,1 +1,209 @@
 @import "tailwindcss";
+
+@theme {
+  --color-canvas: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-line: #e2e8f0;
+  --color-ink: #172033;
+  --color-muted: #64748b;
+  --color-primary: #4f46e5;
+  --color-primary-deep: #3730a3;
+  --color-significant: #059669;
+  --color-warning: #d97706;
+  --color-danger: #dc2626;
+  --font-sans: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+:root {
+  color: var(--color-ink);
+  background: var(--color-canvas);
+  font-family: var(--font-sans);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --ui-canvas: #f6f7f9;
+  --ui-surface: #ffffff;
+  --ui-line: #e2e8f0;
+  --ui-primary: #4f46e5;
+  --ui-primary-deep: #3730a3;
+  --ui-muted: #64748b;
+  --ui-ink: #172033;
+  --ui-significant: #059669;
+  --ui-warning: #d97706;
+  --ui-danger: #dc2626;
+}
+
+html {
+  min-width: 320px;
+  background: var(--ui-canvas);
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background:
+    radial-gradient(circle at 8% -8%, rgb(79 70 229 / 0.07), transparent 28rem),
+    var(--ui-canvas);
+  color: var(--ui-ink);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: 2px solid rgb(79 70 229 / 0.55);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: rgb(79 70 229 / 0.18);
+  color: var(--ui-ink);
+}
+
+.tabular-nums,
+.academic-table,
+.stat-value {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+.app-canvas {
+  background: var(--ui-canvas);
+  color: var(--ui-ink);
+}
+
+.surface-card,
+.stat-card {
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: 0.875rem;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.03), 0 8px 24px rgb(15 23 42 / 0.035);
+}
+
+.table-scroll-shell {
+  position: relative;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.table-scroll-shell::before,
+.table-scroll-shell::after {
+  position: sticky;
+  z-index: 4;
+  display: block;
+  width: 18px;
+  height: 1px;
+  content: "";
+  pointer-events: none;
+}
+
+.table-scroll-shell::before {
+  left: 0;
+  float: left;
+  margin-right: -18px;
+  background: linear-gradient(90deg, rgb(15 23 42 / 0.12), transparent);
+}
+
+.table-scroll-shell::after {
+  right: 0;
+  float: right;
+  margin-left: -18px;
+  background: linear-gradient(270deg, rgb(15 23 42 / 0.12), transparent);
+}
+
+.academic-table {
+  width: 100%;
+  min-width: max-content;
+  border-collapse: separate;
+  border-spacing: 0;
+  border-top: 1.5px solid #1e293b;
+  border-bottom: 1.5px solid #1e293b;
+  color: #1e293b;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.academic-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0.625rem 0.75rem;
+  border-bottom: 1px solid #334155;
+  background: #fff;
+  color: #172033;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.academic-table tbody td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid #edf1f5;
+  background: #fff;
+  transition: background-color 120ms ease;
+  white-space: nowrap;
+}
+
+.academic-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.academic-table tbody tr:hover td {
+  background: #f8fafc;
+}
+
+.academic-table .academic-sticky {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  box-shadow: 8px 0 12px -12px rgb(15 23 42 / 0.45);
+}
+
+.academic-table thead .academic-sticky {
+  z-index: 3;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: #cbd5e1;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+  background-clip: content-box;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

@@ -4,6 +4,7 @@ import {
   buildTableTsv,
   downloadCsv,
   exportTableCsv,
+  fmtCi,
   fmtInt,
   fmtNum,
   fmtP,
@@ -39,6 +40,14 @@ describe('statsFormat 数值格式化', () => {
     expect(fmtNum(0.00042)).toBe('4.20e-4')
     expect(fmtInt('12.6')).toBe('13')
     expect(fmtInt(Number.NaN)).toBe('—')
+  })
+
+  it('仅对有限 CI 显示区间，非有限端点统一显示破折号', () => {
+    expect(fmtCi(-1.23456, 2.5, 2)).toBe('[-1.23, 2.50]')
+    expect(fmtCi(Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY)).toBe('—')
+    expect(fmtCi(null, 1)).toBe('—')
+    expect(fmtCi(1, undefined)).toBe('—')
+    expect(fmtCi(Number.NaN, 2)).toBe('—')
   })
 
   it('按边界格式化 P 值和百分比', () => {

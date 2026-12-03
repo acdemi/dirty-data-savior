@@ -19,7 +19,7 @@ const echartsMock = vi.hoisted(() => {
   }
 })
 
-vi.mock('echarts', () => ({
+vi.mock('../../../utils/echarts.js', () => ({
   init: echartsMock.init,
 }))
 
@@ -121,6 +121,29 @@ describe('V1 precision fixes', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('12.500 ± —')
+    wrapper.unmount()
+  })
+
+  it('opens the fullscreen chart modal and closes it with Escape', async () => {
+    const wrapper = mount(StatsChartCard, {
+      attachTo: document.body,
+      props: {
+        title: '全屏图表',
+        option: { series: [{ type: 'bar', data: [1, 2, 3] }] },
+      },
+    })
+
+    const fullscreenButton = wrapper.findAll('button').find((button) => button.text().includes('全屏查看'))
+    expect(fullscreenButton).toBeTruthy()
+    await fullscreenButton.trigger('click')
+    await flushPromises()
+
+    expect(document.body.querySelector('[role="dialog"]')).toBeTruthy()
+    expect(echartsMock.init).toHaveBeenCalledTimes(2)
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(document.body.querySelector('[role="dialog"]')).toBeFalsy()
     wrapper.unmount()
   })
 })
