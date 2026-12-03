@@ -468,9 +468,9 @@ docs/ROADMAP_TO_ACCEPTANCE.md §1 和 docs/ROADMAP_V0.5.1.md §1。
 | V4 | M4 | ✅ 已合并 | `feat/V4-twoway-anova` | `a34069c` | 137 passed；总覆盖 92%；`stats_twoway.py` 88%；Type II/III 与中文列名通过 |
 | V5 | M5 | ✅ 已合并 | `feat/V5-distribution-diagnostics` | `d409806` | 135 passed；总覆盖 92%；`stats_distribution.py` 93%；Q-Q/降采样通过 |
 | V6 | M6 | ✅ 已合并 | `feat/V6-logistic-regression` | `0f91572` | 140 passed；总覆盖 92%；`stats_logistic.py` 93%；OR/ROC/退化通过 |
-| V7 | M7 | ⬜ | | | |
+| V7 | M7 | ✅ 已合并 | `feat/V7-integration-and-export` | `780c61a` | 177 passed；总覆盖 92%；44 前端测试；19 API；ZIP 与 9 面板重置通过 |
 | V8 | M8 | ⬜ | | | |
 | V9 | M0–M9 | ⬜ | | | |
-| 推送 | M9 | ⬜ | `release/v0.6.0` | | V7、V9 合并后推送 |
+| 推送 | M9 | 🔄 进行中 | `release/v0.6.0` | | V7 已合并，等待远程 CI |
 
 状态图例：⬜ 待开始 · 🔄 进行中 · 🔍 待复核 · ✅ 已合并 · ❌ 阻塞

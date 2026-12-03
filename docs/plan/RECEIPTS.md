@@ -867,3 +867,30 @@
 - 遗留问题：接口挂载、Tab2 导航和报告摘要联动留给 V7；
   既有大 chunk 警告不在 M6 范围。
 - M9：未推送；由协调者在第 2 波完成后统一推送。
+
+### 回执：V7 全链路集成、报告联动与个人提效导出（门禁 M0、M7、M9）
+
+- 分支：`feat/V7-integration-and-export`
+- 提交：`780c61a6f241ce72ab66fe8835863ccb2b9f81bc`
+- 变更文件：21 个；包括 `routes.py`、`schemas/data.py`、
+  `services/exporter.py`、`services/reporter.py`、5 个新统计面板接线、
+  9 面板重置测试、报告摘要/复制格式化测试、`StatsTable.vue`、
+  `ReportPanel.vue` 与 `client.js`。
+- 验收命令与结果：
+  - `.\.venv\Scripts\python.exe -m pytest -rxs --cov=app --cov-report=term`
+    → `177 passed`，总覆盖率 92%，`exporter.py` 92%，无 xfail/skip。
+  - `npm run verify` → 44 个 Vitest 用例、15/15 SFC、production build
+    和 `check:build` 全部通过。
+- M7：
+  - 5 个新接口挂在 `/api/stats/{ttest,contingency,twoway,distribution,logistic}`；
+    路由总数 19，原有 13 个路径未删除、未改名。
+  - 9 个统计面板按三组接入，`datasetKey` 变化时全部 `emit('result', null)`，
+    清除选择和父级摘要。
+  - 规则报告含 5 类新统计摘要，用户字符串经 `_escape_md_inline`。
+  - `StatsTable.vue` 支持复制 TSV 与 Markdown，Vitest 覆盖通过。
+  - `POST /api/export/bundle` 返回合法 ZIP，解压含数据 CSV、
+    `diagnostic_report.md`、`stats_summary.json`、`stats_summary.csv` 和
+    `cleaning_audit.txt`。
+- 发现的算法/业务 Bug：无。
+- 遗留问题：既有 Vite 大 chunk 警告约 1.45 MB，不在 M7 阻断范围。
+- M9：本地尚未推送；协调者合并后推送 `release/v0.6.0`。
