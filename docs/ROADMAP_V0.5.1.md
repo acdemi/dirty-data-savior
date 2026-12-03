@@ -406,7 +406,7 @@ docs/CURRENT_STATE_AUDIT.md、docs/ROADMAP_TO_ACCEPTANCE.md §1。
 | ID | 门禁 | 状态 | 分支 | 合并提交 | 备注 |
 |---|---|---|---|---|---|
 | R0 | Q6（v0.5.0） | ✅ 已合并 | ci/R0-remote-fix | 448c23b | run 47069236441；四个 job 全绿 |
-| R1 | Q1 Q2 | ⬜ | | | |
+| R1 | Q1 Q2 | ✅ 已合并 | fix/R1-stats-guards | f888534 | 124 passed；总覆盖 92%、stats_engine 88%；无 xfail/skip |
 | R3 | Q4 | ⬜ | | | |
 | R4 | Q5 | ⬜ | | | |
 | R2 | Q3 | ⬜ | | | |
