@@ -354,6 +354,24 @@ def test_handle_outliers_skip_short_and_zero_variance_series() -> None:
     assert any("标准差为 0" in log for log in logs)
 
 
+def test_handle_outliers_honors_ignored_columns() -> None:
+    frame = pd.DataFrame(
+        {
+            "保护列": [1.0, 1.0, 1.0, 1.0, 1000.0],
+            "清洗列": [1.0, 2.0, 3.0, 4.0, 10.0],
+        }
+    )
+    logs: list[str] = []
+
+    result = cleaner._handle_outliers(
+        frame, "iqr", "clip", None, False, {"保护列"}, logs
+    )
+
+    assert result["保护列"].tolist() == [1.0, 1.0, 1.0, 1.0, 1000.0]
+    assert result["清洗列"].tolist() == [1.0, 2.0, 3.0, 4.0, 7.0]
+    assert any("[清洗列]" in log for log in logs)
+
+
 @pytest.mark.parametrize("action", ["clip", "drop"])
 def test_handle_outliers_group_wise_detects_within_group_extremes(action: str) -> None:
     frame = pd.DataFrame(
