@@ -317,7 +317,7 @@ flowchart LR
 | U1 | U-G1 U-G4 U-G5 | ✅ 已合并 | `ui/U1-design-system-and-charts` | `28d57d4` | 49 tests；业务主 chunk 226,651 B；最大 chunk 666,324 B |
 | U2 | U-G2 U-G6 | ⬜ | | | |
 | U3 | U-G2 U-G3 U-G4 | ⬜ | | | |
-| U4 | U-G6 | ⬜ | | | |
+| U4 | U-G6 | ✅ 已合并 | `ui/U4-report-reader` | `58ff23e` | 55 tests；220px TOC；100ms 节流；XSS 测试保持通过 |
 | U5 | U-G8 | ⬜ | | | |
 | U6 | U0–U-G8 | ⬜ | | | |
 | 推送 | U-G8 | ⬜ | `release/v0.7.0` | | U2–U4 合并后与 U6 合并后推送 |

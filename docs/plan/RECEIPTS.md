@@ -982,3 +982,27 @@
 - 发现的算法/业务 Bug：无。
 - 遗留问题：9 个业务面板实际替换整数/CI 格式由 U3 完成。
 - 未推送。
+
+### 回执：U4 报告阅读器与流式节流（门禁 U-G6）
+
+- 分支：`ui/U4-report-reader`
+- 提交：`58ff23eb02b96c3ed88f322cebdf6abf2a1a3cb1`
+- 变更文件：
+  - `frontend/src/components/ReportPanel.vue`
+  - `frontend/src/components/__tests__/ReportPanel.spec.js`
+  - `frontend/src/utils/markdownToc.js`
+  - `frontend/src/utils/__tests__/markdownToc.spec.js`
+  - `frontend/src/utils/renderMarkdown.js`
+  - `frontend/src/utils/__tests__/renderMarkdown.spec.js`
+- 验收命令与结果：
+  - `cd frontend; npm run verify` → 16 SFC、12 个测试文件、
+    55 个 Vitest 用例、production build 与 `check:build` 通过。
+  - 专项 Vitest → 3 个测试文件、15 个用例通过。
+  - `git diff dc4f3b2..HEAD -- backend/` → 空。
+- U-G6：报告区改为 220px 自动 TOC + `max-w-3xl` 论文阅读器，
+  操作条固定；空态展示数据来源；流式渲染 100ms 节流且结束立即 flush。
+- 安全：标题 id 只在 DOMPurify 消毒后注入，且格式限定 `h-*`；
+  原 8 类 XSS 载荷与新增 heading id 安全测试全部通过。
+- 发现的 P0/P1 问题：无。
+- 遗留问题：最终双视口肉眼验收由 U6 统一执行。
+- 未推送。
