@@ -315,7 +315,7 @@ flowchart LR
 | ID | 门禁 | 状态 | 分支 | 合并提交 | 备注 |
 |---|---|---|---|---|---|
 | U1 | U-G1 U-G4 U-G5 | ✅ 已合并 | `ui/U1-design-system-and-charts` | `28d57d4` | 49 tests；业务主 chunk 226,651 B；最大 chunk 666,324 B |
-| U2 | U-G2 U-G6 | ⬜ | | | |
+| U2 | U-G2 U-G6 | ✅ 已合并 | `ui/U2-shell-and-ingest` | `4a5c012` | 51 tests；Topbar `h-14`；Tab1 KPI/Diff 完成 |
 | U3 | U-G2 U-G3 U-G4 | ⬜ | | | |
 | U4 | U-G6 | ✅ 已合并 | `ui/U4-report-reader` | `58ff23e` | 55 tests；220px TOC；100ms 节流；XSS 测试保持通过 |
 | U5 | U-G8 | ⬜ | | | |

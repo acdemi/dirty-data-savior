@@ -1006,3 +1006,27 @@
 - 发现的 P0/P1 问题：无。
 - 遗留问题：最终双视口肉眼验收由 U6 统一执行。
 - 未推送。
+
+### 回执：U2 单行 Topbar 与 Tab1 美化（门禁 U-G2、U-G6）
+
+- 分支：`ui/U2-shell-and-ingest`
+- 提交：`4a5c01202a9a741f5f5c3b72624ea97d6f2084a2`
+- 变更文件：
+  - `frontend/src/App.vue`
+  - `frontend/src/components/CleanPanel.vue`
+  - `frontend/src/components/__tests__/appShell.spec.js`
+  - `frontend/src/components/__tests__/CleanPanel.spec.js`
+- 验收命令与结果：
+  - `cd frontend; npm run verify` → 16 SFC、12 个测试文件、
+    51 个 Vitest 用例、production build 与 `check:build` 通过。
+  - 专项 Vitest → 3 个测试文件、12 个用例通过。
+  - `git diff dc4f3b2..HEAD -- backend/` → 空。
+- U-G2：Topbar 固定 `h-14`，品牌、步骤切换、文件/Sheet、行数及后端状态
+  同排；Tab2/Tab3 重复返回/下一步横条移除；Tab2 容器放宽至
+  `max-w-[1600px]`。
+- U-G6：Tab1 欢迎区、双示例卡片、单行 KPI、学术预览表、清洗前后 Diff
+  和可折叠日志完成；计数使用 `tabular-nums` 整数。
+- 包体：业务主 chunk 207,371 B，最大 ECharts vendor 666,324 B。
+- 发现的阻断问题：无。
+- 遗留问题：双视口视觉终验由 U6 统一执行。
+- 未推送。
