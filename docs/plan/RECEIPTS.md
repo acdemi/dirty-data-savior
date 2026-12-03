@@ -604,3 +604,49 @@
 - 遗留问题：
   - 主 JS chunk 约 1.37 MB 的 Rollup 大包体警告仍存在，不影响 Q3。
   - 未推送远程，等待协调者复核并合并。
+
+### 回执：R5 文档与审计闭环（门禁 Q7、Q8）
+
+- 分支：`docs/R5-audit-closure`
+- 提交：`dfc4dc4`（审计处置表、CHANGELOG、README 数据流与版本同步）；本回执单独提交
+- 门禁：**Q7、Q8**
+- 变更文件：
+  - `docs/CURRENT_STATE_AUDIT.md`
+  - `CHANGELOG.md`
+  - `README.md`
+  - `frontend/package.json`
+  - `frontend/package-lock.json`
+  - `docs/plan/RECEIPTS.md`
+- Q7 结果：
+  - 新增“§11 处置状态（v0.5.1 回填）”，共 24 条：P0-1 至 P0-3、
+    P1-1 至 P1-9、P2-1 至 P2-12 全部覆盖。
+  - 状态为 ✅ 已修 14 条、⏸ 延后 10 条、❎ 不修 0 条；
+    所有延后项均指向 `docs/ROADMAP_V0.5.1.md` §7 或明确列出剩余工作。
+  - 表中 12 个实现提交均通过 `git cat-file -e <sha>^{commit}` 存在性检查。
+  - 抽查并逐项核验 10 个 Python 回归测试名称，均存在于对应测试文件；
+    前端测试路径与自动化门禁脚本也均存在。
+- Q8 结果：
+  - `CHANGELOG.md` 已新增 `[0.5.1]` 的 Fixed、Changed、Security 小节。
+  - `frontend/package.json`、`package-lock.json` 顶层版本与根包版本均为
+    `0.5.1`。
+  - `npm ci --dry-run --ignore-scripts --no-audit --no-fund` 通过；
+    锁文件与依赖声明一致。
+  - README 版本徽章更新为 `0.5.1`；架构图明确 `/api/analyze` 的默认分析结果
+    接入 Reporter；API 表补充 `warnings`；报告章节说明默认分析接入与
+    DOMPurify 消毒。
+- 文档对照：
+  - `python scripts/check_doc_links.py README.md docs/ACCEPTANCE_REPORT.md
+    docs/CURRENT_STATE_AUDIT.md docs/ROADMAP_TO_ACCEPTANCE.md
+    docs/ROADMAP_V0.5.1.md docs/plan/BASELINE.md docs/plan/RECEIPTS.md
+    CHANGELOG.md` → **PASS: checked=12, missing=0**。
+  - README API 表 ↔ `backend/app/api/routes.py`：**13/13，MATCH=True**，
+    无文档独有或代码独有项。
+  - README 环境变量表 ↔ `backend/app/core/config.py`：**8/8，MATCH=True**，
+    无文档独有或代码独有项。
+  - 审计表编号集合：期望 24、实际 24、唯一 24、缺失 0。
+  - `git diff --check` → 通过，无空白错误。
+- 变更边界：本任务只修改文档与前端版本元数据，未修改业务代码或测试代码。
+- 遗留问题：
+  - 10 个 P2 项按本轮范围延后，已集中列入 §7；R6 应验证 §11 的
+    SHA 与测试引用抽查，而不是要求本轮关闭 P2。
+  - 未推送远程，等待协调者复核并合并。
