@@ -160,3 +160,72 @@
   - `BUG-T2-02`：常数因变量在回归前显式拦截，避免伪有效模型与除零警告。
   - reporter 额外缺陷：`AsyncOpenAI` 构造期异常现已进入统一兜底；显著结果只保留 `p < 0.05` 的条目。
 - 遗留问题：无。
+
+## 回执：T4 工程加固
+
+- 分支：`feat/T4-hardening`
+- 提交：
+  - `3c6294c`：集中运行时配置、临时文件 TTL 清理、上传限制、file_id 校验、CORS 配置、依赖锁定与加固测试。
+  - 本回执单独提交。
+- 变更文件：
+  - `.env.example`
+  - `.gitignore`
+  - `backend/.env.example`
+  - `backend/Dockerfile`
+  - `backend/app/api/routes.py`
+  - `backend/app/core/__init__.py`
+  - `backend/app/core/config.py`
+  - `backend/app/main.py`
+  - `backend/app/services/analyzer.py`
+  - `backend/app/services/cleaner.py`
+  - `backend/app/services/profiler.py`
+  - `backend/app/services/reporter.py`
+  - `backend/app/services/stats_engine.py`
+  - `backend/app/services/storage.py`
+  - `backend/requirements.txt`
+  - `backend/requirements.lock.txt`
+  - `backend/tests/conftest.py`
+  - `backend/tests/test_config.py`
+  - `backend/tests/test_hardening.py`
+  - `backend/tests/test_storage.py`
+  - `docker-compose.yml`
+- 验收命令与结果：
+  - `cd backend; .\.venv\Scripts\python.exe -m pytest --cov=app --cov-report=term-missing -q`
+    → 通过，`122 passed in 11.37s`；`backend/app` 总覆盖率 **91%**，
+    `stats_engine.py` 87%、`analyzer.py` 91%、`cleaner.py` 95%、
+    `profiler.py` 92%、`reporter.py` 85%。
+  - `cd backend; .\.venv\Scripts\python.exe -m pip check`
+    → `No broken requirements found.`
+  - `cd backend; .\.venv\Scripts\python.exe -m compileall -q app tests`
+    → 通过，无语法错误。
+  - `cd backend; .\.venv\Scripts\python.exe -c "...比对 pip freeze 与 requirements.lock.txt..."`
+    → `lock_match= True`，锁文件与当前验证环境完全一致。
+  - `docker compose config --quiet`
+    → 通过，Compose 配置可解析。
+  - `git diff --check`
+    → 通过，无空白错误。
+  - `docker compose build`
+    → 未完成：本机 Docker CLI 存在，但 Docker Desktop 引擎服务
+    `com.docker.service` 处于 `Stopped` 状态，连接
+    `dockerDesktopLinuxEngine` 失败。按计划该容器构建留待 T6 CI 补验。
+- 加固结果：
+  - 新增集中配置，支持 `CORS_ORIGINS`、`MAX_UPLOAD_MB`、
+    `TMP_TTL_HOURS`、`TMP_CLEAN_INTERVAL_MIN`、`TMP_DIR` 与 LLM 配置；
+    显式环境变量优先于 `backend/.env`。
+  - 上传改为按 1 MB 分块累计读取，超限立即返回 413；直接传入字节流的内部入口
+    同样执行上限校验。
+  - 所有接收 `file_id` 的 API 入口统一校验 32 位小写十六进制格式，非法值返回
+    400；格式合法但不存在的文件继续返回 404。
+  - 新增同组临时文件（原始文件、`.meta`、`_parsed.csv`、`_cleaned.csv`）合并清理；
+    以同组最新 mtime 判断 TTL，启动时清理一次，并按间隔在后台清理。
+  - CORS 默认仅允许 `localhost:5173` 与 `localhost:8080`，可通过环境变量覆盖；
+    `*` 模式自动关闭 credentials，避免不合规组合。
+  - `tests/conftest.py` 改为只覆盖一个 `TMP_DIR` 环境变量，不再多点 monkeypatch
+    各服务模块。
+- 发现的算法/业务 Bug（若有）：无新增业务 Bug。
+- 遗留问题：
+  - 本机 Docker 引擎未运行，`docker compose build` 未能在本地完成，需由 T6
+    GitHub Actions 构建 Docker 镜像补验。
+  - `requirements.lock.txt` 为当前验证环境的完整 `pip freeze`，因此包含测试依赖；
+    不改变运行时兼容范围，但会增大仅运行时镜像的安装集合，可在后续单独拆分
+    runtime/dev 锁文件。

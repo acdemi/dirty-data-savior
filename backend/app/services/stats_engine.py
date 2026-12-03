@@ -32,6 +32,7 @@ from statsmodels.stats.multicomp import pairwise_tukeyhsd
 from statsmodels.stats.multitest import multipletests
 from statsmodels.stats.outliers_influence import variance_inflation_factor
 
+from app.core.config import get_tmp_dir
 from app.schemas.stats import (
     CorrelationRequest,
     CorrelationResponse,
@@ -43,7 +44,7 @@ from app.schemas.stats import (
     RegressionResponse,
 )
 from app.services.cleaner import find_raw_file
-from app.services.profiler import TMP_DIR, read_dataframe
+from app.services.profiler import read_dataframe
 
 ALPHA = 0.05
 VIF_THRESHOLD = 10.0
@@ -153,8 +154,9 @@ def _cap_points(points: List[List[float]], limit: int = MAX_SCATTER_POINTS) -> L
 def _load_stats_dataframe(file_id: str) -> Tuple[pd.DataFrame, str]:
     """优先读取 cleaned -> parsed -> 原始文件。"""
     safe_id = Path(file_id).name
-    cleaned_path = TMP_DIR / (safe_id + "_cleaned.csv")
-    parsed_path = TMP_DIR / (safe_id + "_parsed.csv")
+    tmp_dir = get_tmp_dir()
+    cleaned_path = tmp_dir / (safe_id + "_cleaned.csv")
+    parsed_path = tmp_dir / (safe_id + "_parsed.csv")
 
     try:
         if cleaned_path.exists() and cleaned_path.is_file():

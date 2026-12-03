@@ -1,12 +1,12 @@
 import asyncio
 import json
-import os
 from pathlib import Path
 from typing import Any, AsyncGenerator, Dict, List, Optional
 
 from dotenv import load_dotenv
 from openai import AsyncOpenAI
 
+from app.core.config import get_settings
 from app.schemas.data import ReportRequest
 
 # 加载 backend/.env 环境变量（若存在）
@@ -704,9 +704,10 @@ async def stream_diagnostic_report(req: ReportRequest) -> AsyncGenerator[str, No
     """
     # 每次调用时重新读取环境变量，方便用户修改 .env 后无需重启即可生效
     load_dotenv(dotenv_path=ENV_PATH, override=True)
-    api_key = (os.getenv("LLM_API_KEY") or "").strip()
-    base_url = (os.getenv("LLM_BASE_URL") or "https://api.deepseek.com/v1").strip()
-    model_name = (os.getenv("LLM_MODEL") or "deepseek-chat").strip()
+    settings = get_settings()
+    api_key = settings.llm_api_key
+    base_url = settings.llm_base_url
+    model_name = settings.llm_model
 
     compact_summary = build_compact_summary(req)
 

@@ -8,6 +8,7 @@ import pandas as pd
 from fastapi import HTTPException
 from scipy import stats
 
+from app.core.config import get_tmp_dir
 from app.schemas.data import (
     AnalyzeResponse,
     ChartItem,
@@ -19,7 +20,7 @@ from app.schemas.data import (
     StatTestItem,
 )
 from app.services.cleaner import find_raw_file
-from app.services.profiler import TMP_DIR, infer_column_role, read_dataframe
+from app.services.profiler import infer_column_role, read_dataframe
 
 
 def _safe_float(val: Any, digits: int = 4) -> Optional[float]:
@@ -67,12 +68,13 @@ def load_dataframe_for_analysis(
     3. 原始上传文件
     """
     safe_id = Path(file_id).name
-    cleaned_path = TMP_DIR / f"{safe_id}_cleaned.csv"
+    tmp_dir = get_tmp_dir()
+    cleaned_path = tmp_dir / f"{safe_id}_cleaned.csv"
     if cleaned_path.exists() and cleaned_path.is_file():
         df = pd.read_csv(cleaned_path, encoding="utf-8-sig")
         return df.replace([np.inf, -np.inf], np.nan), "cleaned"
 
-    parsed_path = TMP_DIR / f"{safe_id}_parsed.csv"
+    parsed_path = tmp_dir / f"{safe_id}_parsed.csv"
     if parsed_path.exists() and parsed_path.is_file():
         df = pd.read_csv(parsed_path, encoding="utf-8-sig")
         return df.replace([np.inf, -np.inf], np.nan), "parsed"

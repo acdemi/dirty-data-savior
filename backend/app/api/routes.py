@@ -36,6 +36,7 @@ from app.services.stats_engine import (
     run_pca,
     run_regression,
 )
+from app.services.storage import validate_file_id
 
 router = APIRouter()
 
@@ -58,6 +59,7 @@ async def upload_and_profile(
 
 @router.post("/switch-sheet", response_model=DataProfileResponse, summary="切换已上传 Excel 的 Sheet 并重新体检")
 async def switch_sheet_endpoint(req: SwitchSheetRequest):
+    validate_file_id(req.file_id)
     return switch_excel_sheet(req.file_id, req.sheet_name)
 
 
@@ -68,11 +70,13 @@ async def load_sample_data(sample_name: str):
 
 @router.post("/clean", response_model=CleanResponse, summary="执行自动数据清洗流水线（支持按组内独立清洗与忽略列）")
 async def clean_data(req: CleanRequest):
+    validate_file_id(req.file_id)
     return run_cleaning_pipeline(req)
 
 
 @router.get("/download/{file_id}", summary="下载清洗后的 CSV 文件")
 async def download_cleaned_file(file_id: str):
+    validate_file_id(file_id)
     cleaned_path = get_cleaned_file_path(file_id)
     download_filename = f"cleaned_{file_id[:8]}.csv"
     return FileResponse(
@@ -84,11 +88,13 @@ async def download_cleaned_file(file_id: str):
 
 @router.get("/analyze/{file_id}", response_model=AnalyzeResponse, summary="默认一键自动字段推断、统计检验与可视化图表生成")
 async def analyze_data(file_id: str):
+    validate_file_id(file_id)
     return run_analysis_pipeline(file_id)
 
 
 @router.post("/analyze/custom", response_model=CustomAnalyzeResponse, summary="自选分组、对照组显著性检验与自选图表生成")
 async def analyze_custom_data(req: CustomAnalyzeRequest):
+    validate_file_id(req.file_id)
     return run_custom_analysis_pipeline(req)
 
 
@@ -98,6 +104,7 @@ async def analyze_custom_data(req: CustomAnalyzeRequest):
     summary="回归与 R² 解释度分析（一元线性 / 二次多项式 / 多元 OLS / VIF / 特征重要性）",
 )
 async def stats_regression(req: RegressionRequest):
+    validate_file_id(req.file_id)
     return run_regression(req)
 
 
@@ -107,6 +114,7 @@ async def stats_regression(req: RegressionRequest):
     summary="组间差异、前提体检与效应量分析（ANOVA / Kruskal-Wallis / FDR 事后比较 / Tukey CLD）",
 )
 async def stats_difference(req: DifferenceRequest):
+    validate_file_id(req.file_id)
     return run_difference(req)
 
 
@@ -116,6 +124,7 @@ async def stats_difference(req: DifferenceRequest):
     summary="深度相关性分析（Pearson / Spearman 相关系数、P 值、r² 与显著性矩阵）",
 )
 async def stats_correlation(req: CorrelationRequest):
+    validate_file_id(req.file_id)
     return run_correlation(req)
 
 
@@ -125,6 +134,7 @@ async def stats_correlation(req: CorrelationRequest):
     summary="PCA 主成分降维与载荷分析（特征值、方差解释率、载荷矩阵与分组得分）",
 )
 async def stats_pca(req: PcaRequest):
+    validate_file_id(req.file_id)
     return run_pca(req)
 
 
