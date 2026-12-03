@@ -152,6 +152,48 @@ def test_build_charts_includes_all_chart_types_and_caps_timeseries() -> None:
     assert by_id["group_bar"].data["groups"] == ["A", "B", "C"]
 
 
+def test_default_analysis_api_keeps_unestimable_correlations_null(
+    client,
+    isolated_tmp: Path,
+) -> None:
+    file_id = "a" * 32
+    pd.DataFrame(
+        {
+            "constant": [5.0] * 6,
+            "sparse": [1.0, 2.0, np.nan, np.nan, np.nan, np.nan],
+            "dynamic": np.arange(6, dtype=float),
+        }
+    ).to_csv(
+        isolated_tmp / f"{file_id}.csv",
+        index=False,
+        encoding="utf-8-sig",
+    )
+
+    response = client.get(f"/api/analyze/{file_id}")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["warnings"]
+    assert any("零方差" in warning for warning in payload["warnings"])
+    assert any("有效配对" in warning for warning in payload["warnings"])
+
+    heatmap = next(
+        chart
+        for chart in payload["charts"]
+        if chart["chart_id"] == "correlation_heatmap"
+    )
+    columns = heatmap["data"]["columns"]
+    matrix = heatmap["data"]["matrix"]
+    constant_index = columns.index("constant")
+    sparse_index = columns.index("sparse")
+    dynamic_index = columns.index("dynamic")
+
+    assert matrix[constant_index][constant_index] == 1.0
+    assert matrix[constant_index][dynamic_index] is None
+    assert matrix[dynamic_index][constant_index] is None
+    assert matrix[sparse_index][dynamic_index] is None
+    assert all(point[2] != 0 for point in heatmap["data"]["points"])
+
+
 def test_sample_experiment_pipeline_meets_readme_anova_claim(
     isolated_tmp: Path,
     sample_experiment_bytes: bytes,

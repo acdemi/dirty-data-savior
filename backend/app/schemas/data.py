@@ -150,6 +150,10 @@ class AnalyzeResponse(BaseModel):
     charts: List[ChartItem] = Field(
         default_factory=list, description="自动匹配的交互式图表数据列表"
     )
+    warnings: List[str] = Field(
+        default_factory=list,
+        description="默认分析过程中无法计算或已跳过的项目说明",
+    )
 
 
 # ==================== 自选分组、对照组显著性与自选绘图模型 ====================

@@ -218,7 +218,9 @@ class PosthocComparison(BaseModel):
     statistic: Optional[float] = Field(None, description="t 统计量或 U 统计量")
     p_value: Optional[float] = Field(None, description="未校正 P 值")
     p_adj: Optional[float] = Field(None, description="FDR-BH 校正后 P 值")
-    sig_label: str = Field("ns", description="显著性标记：*** / ** / * / ns")
+    sig_label: str = Field(
+        "-", description="显著性标记：*** / ** / * / ns（不显著） / -（未执行或无法计算）"
+    )
 
 
 class PosthocResult(BaseModel):
@@ -240,7 +242,9 @@ class TukeyPairItem(BaseModel):
     meandiff: Optional[float] = Field(None, description="均值差 (group2 - group1)")
     p_adj: Optional[float] = Field(None, description="Tukey 校正后 P 值")
     reject: Optional[bool] = Field(None, description="是否拒绝无差异原假设")
-    sig_label: str = Field("ns", description="显著性标记")
+    sig_label: str = Field(
+        "-", description="显著性标记：*** / ** / * / ns（不显著） / -（无法计算）"
+    )
 
 
 class CldGroupItem(BaseModel):

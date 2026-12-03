@@ -39,13 +39,14 @@ export function fmtPercent(v, digits = 1) {
 /** 显著性标记文本（后端已给出 * / ** / *** / ns / 空字符串） */
 export function sigText(label) {
   if (!label) return ''
+  if (label === '-') return '—'
   return String(label)
 }
 
 /** 显著性标记配色（显著为绿色加粗，ns 为灰色） */
 export function sigClass(label) {
   if (!label) return 'text-slate-400'
-  if (label === 'ns') return 'text-slate-400'
+  if (label === 'ns' || label === '-') return 'text-slate-400'
   return 'text-emerald-600 font-bold'
 }
 
