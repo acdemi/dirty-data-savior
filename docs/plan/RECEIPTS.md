@@ -724,3 +724,228 @@
 
 - 只新增验收报告、审计截图和本回执；未修改业务代码或测试代码。
 - 未推送、未创建 PR、未合并 `master`。
+
+## v0.6.0
+
+### 回执：V3 分类变量列联表检验（门禁 M0、M3、M9）
+
+- 分支：`feat/V3-contingency-chi2`
+- 提交：`a6ae667cb95b353c8f352670dd59e057ef3077ea`
+- 变更文件：
+  - `backend/app/schemas/stats_contingency.py`
+  - `backend/app/services/stats_contingency.py`
+  - `backend/tests/test_stats_contingency.py`
+  - `frontend/src/components/stats/ContingencyPanel.vue`
+- 验收命令与结果：
+  - `.\.venv\Scripts\python.exe -m pytest -rxs --cov=app --cov-report=term`
+    → `135 passed`，总覆盖率 92%，`stats_contingency.py` 92%，无 xfail/skip。
+  - `npm run verify` → 33 个 Vitest 用例、11 个 SFC、production build 和
+    `check:build` 全部通过。
+  - `git diff --check` → 通过。
+- M3：Pearson χ²、Yates、Fisher、Cramér's V 与 SciPy 独立对拍通过；
+  2×2 最小期望频数 `<5` 自动选择 Fisher；支持标准化残差、行列百分比和
+  100% 堆叠图；期望频数 `<5` 比例超过 20% 时产生 warning。
+- 发现的算法/业务 Bug：无。
+- 遗留问题：接口挂载、Tab2 导航、报告摘要联动按计划留给 V7。
+- M9：未推送；由协调者在第 2 波完成后统一推送。
+
+### 回执：V1 科研精度 P2 收口与多组差异补强（门禁 M0、M1、M9）
+
+- 分支：`feat/V1-precision-and-multigroup`
+- 提交：`2a12c9954fd6406fd798a62e998626012b4b3264`
+- 变更文件：
+  - `backend/app/services/stats_engine.py`
+  - `backend/app/services/analyzer.py`
+  - `backend/app/schemas/stats.py`
+  - `backend/tests/test_stats_difference.py`
+  - `backend/tests/test_stats_correlation_pca.py`
+  - `backend/tests/test_sanitize_and_analyzer.py`
+  - `frontend/src/components/stats/DifferencePanel.vue`
+  - `frontend/src/components/stats/StatsChartCard.vue`
+  - `frontend/src/components/stats/__tests__/v1Precision.spec.js`
+- 验收命令与结果：
+  - `.\.venv\Scripts\python.exe -m pytest -rxs --cov=app --cov-report=term`
+    → `135 passed`，总覆盖率 92%，`stats_engine.py` 88%，
+    `analyzer.py` 92%，无 xfail/skip。
+  - `npm run verify` → 35 个 Vitest 用例、production build 和
+    `check:build` 全部通过。
+- M1：PCA 零方差列剔除与 warning、`n=1` SD/SE 为 null 且 warning 含
+  `n<2`、数值分组 `"1.0"` 匹配 `"1"`、折叠态非空 PNG 导出、
+  Welch ANOVA 与 statsmodels 对拍、Dunn tie 校正 + BH-FDR + CLD
+  与独立公式对拍，六条全部通过。
+- 发现的算法/业务 Bug：无未处理项。
+- 遗留问题：既有前端大 chunk 警告不属于 M1 验收项。
+- M9：未推送；由协调者在第 2 波完成后统一推送。
+
+### 回执：V2 T 检验工作台（门禁 M0、M2、M9）
+
+- 分支：`feat/V2-ttest-workbench`
+- 提交：`d2309ac2528eba9912d8f1329a5109466e50ba5c`
+- 变更文件：
+  - `backend/app/schemas/stats_ttest.py`
+  - `backend/app/services/stats_ttest.py`
+  - `backend/tests/test_stats_ttest.py`
+  - `frontend/src/components/stats/TTestPanel.vue`
+  - `frontend/src/components/stats/__tests__/ttestPanelReset.spec.js`
+- 验收命令与结果：
+  - `.\.venv\Scripts\python.exe -m pytest -rxs --cov=app --cov-report=term`
+    → `138 passed`，总覆盖率 92%，`stats_ttest.py` 88%，无 xfail/skip。
+  - `npm run verify` → 34 个 Vitest 用例、11/11 SFC、production build
+    和 `check:build` 全部通过。
+- M2：Student/Welch t、Mann-Whitney U、配对 t、Wilcoxon、单样本 t
+  与 SciPy 对拍；95% CI、Cohen's d、Hedges' g、d_z 与公式对拍；
+  双侧/单侧和样本不足、常量差值退化均通过。
+- 发现的算法/业务 Bug：无。
+- 遗留问题：路由挂载、Tab2 导航和报告摘要联动留给 V7。
+- M9：未推送；由协调者在第 2 波完成后统一推送。
+
+### 回执：V4 双因素方差分析（门禁 M0、M4、M9）
+
+- 分支：`feat/V4-twoway-anova`
+- 提交：`a34069c37db45480abf273fb58a6e81763639d3e`
+- 变更文件：
+  - `backend/app/schemas/stats_twoway.py`
+  - `backend/app/services/stats_twoway.py`
+  - `backend/tests/test_stats_twoway.py`
+  - `frontend/src/components/stats/TwoWayAnovaPanel.vue`
+- 验收命令与结果：
+  - `.\.venv\Scripts\python.exe -m pytest -rxs --cov=app --cov-report=term`
+    → `137 passed`，总覆盖率 92%，`stats_twoway.py` 88%，无 xfail/skip。
+  - `npm run verify` → 33 个 Vitest 用例、11/11 SFC、production build
+    和 `check:build` 全部通过。
+- M4：平衡、非平衡和 Type III 设计的主效应、交互作用、F/p、
+  均方、偏 η² 与 statsmodels `anova_lm` 对拍通过；中文括号列名、
+  空单元、单水平和残差自由度不足分支通过；n=1 时 SD/SE 为 null。
+- 发现的算法/业务 Bug：无。
+- 遗留问题：接口路由挂载和 Tab2 导航留给 V7。
+- M9：未推送；由协调者在第 2 波完成后统一推送。
+
+### 回执：V5 分布探索与正态诊断（门禁 M0、M5、M9）
+
+- 分支：`feat/V5-distribution-diagnostics`
+- 提交：`d409806e25a3abf5c7e00a9376a1e054111cb441`
+- 变更文件：
+  - `backend/app/schemas/stats_distribution.py`
+  - `backend/app/services/stats_distribution.py`
+  - `backend/tests/test_stats_distribution.py`
+  - `frontend/src/components/stats/DistributionPanel.vue`
+  - `frontend/src/components/stats/__tests__/distributionPanelReset.spec.js`
+- 验收命令与结果：
+  - `.\.venv\Scripts\python.exe -m pytest -rxs --cov=app --cov-report=term`
+    → `135 passed`，总覆盖率 92%，`stats_distribution.py` 93%，
+    无 xfail/skip。
+  - `npm run verify` → 34 个 Vitest 用例、11/11 SFC、production build
+    和 `check:build` 全部通过。
+- M5：偏度、超额峰度、P5/P25/P50/P75/P95 与 SciPy / NumPy 对拍；
+  直方图与正态拟合曲线、Q-Q 理论分位数与样本分位点对拍通过；
+  Q-Q 超 3000 点等距降采样；Shapiro-Wilk 超 5000 点固定种子 42
+  无放回抽样；常数列和有效值不足时无 NaN/Inf。
+- 发现的算法/业务 Bug：无。
+- 遗留问题：接口挂载、Tab2 导航和报告摘要联动留给 V7。
+- M9：未推送；由协调者在第 2 波完成后统一推送。
+
+### 回执：V6 二分类逻辑回归（门禁 M0、M6、M9）
+
+- 分支：`feat/V6-logistic-regression`
+- 提交：`0f91572dc826d18d3f3eb14c0c365d9ffd7dfe40`
+- 变更文件：
+  - `backend/app/schemas/stats_logistic.py`
+  - `backend/app/services/stats_logistic.py`
+  - `backend/tests/test_stats_logistic.py`
+  - `frontend/src/components/stats/LogisticPanel.vue`
+- 验收命令与结果：
+  - `.\.venv\Scripts\python.exe -m pytest -rxs --cov=app --cov-report=term`
+    → `140 passed`，总覆盖率 92%，`stats_logistic.py` 93%，
+    无 xfail/skip。
+  - `npm run verify` → 33 个 Vitest 用例、11/11 SFC、production build
+    和 `check:build` 全部通过。
+- M6：Logit 系数、标准误、Wald z/p、OR 与 95% CI、McFadden
+  伪 R²、AIC/BIC 与 statsmodels 对拍；混淆矩阵、ROC/AUC 与
+  sklearn.metrics 对拍；0/1、中英文标签和正类回显通过；
+  完美分离、奇异矩阵、非二分类 Y、样本不足均友好退化。
+- 发现的算法/业务 Bug：无。
+- 遗留问题：接口挂载、Tab2 导航和报告摘要联动留给 V7；
+  既有大 chunk 警告不在 M6 范围。
+- M9：未推送；由协调者在第 2 波完成后统一推送。
+
+### 回执：V7 全链路集成、报告联动与个人提效导出（门禁 M0、M7、M9）
+
+- 分支：`feat/V7-integration-and-export`
+- 提交：`780c61a6f241ce72ab66fe8835863ccb2b9f81bc`
+- 变更文件：21 个；包括 `routes.py`、`schemas/data.py`、
+  `services/exporter.py`、`services/reporter.py`、5 个新统计面板接线、
+  9 面板重置测试、报告摘要/复制格式化测试、`StatsTable.vue`、
+  `ReportPanel.vue` 与 `client.js`。
+- 验收命令与结果：
+  - `.\.venv\Scripts\python.exe -m pytest -rxs --cov=app --cov-report=term`
+    → `177 passed`，总覆盖率 92%，`exporter.py` 92%，无 xfail/skip。
+  - `npm run verify` → 44 个 Vitest 用例、15/15 SFC、production build
+    和 `check:build` 全部通过。
+- M7：
+  - 5 个新接口挂在 `/api/stats/{ttest,contingency,twoway,distribution,logistic}`；
+    路由总数 19，原有 13 个路径未删除、未改名。
+  - 9 个统计面板按三组接入，`datasetKey` 变化时全部 `emit('result', null)`，
+    清除选择和父级摘要。
+  - 规则报告含 5 类新统计摘要，用户字符串经 `_escape_md_inline`。
+  - `StatsTable.vue` 支持复制 TSV 与 Markdown，Vitest 覆盖通过。
+  - `POST /api/export/bundle` 返回合法 ZIP，解压含数据 CSV、
+    `diagnostic_report.md`、`stats_summary.json`、`stats_summary.csv` 和
+    `cleaning_audit.txt`。
+- 发现的算法/业务 Bug：无。
+- 遗留问题：既有 Vite 大 chunk 警告约 1.45 MB，不在 M7 阻断范围。
+- M9：本地尚未推送；协调者合并后推送 `release/v0.6.0`。
+
+### 回执：V8 发布文档与审计闭环（门禁 M8）
+
+- 分支：`docs/V8-release-docs`
+- 提交：`7e1be4da6882f0bf6d7acac7d355d73e6afbf3b6`
+- 变更文件：
+  - `docs/CURRENT_STATE_AUDIT.md`
+  - `CHANGELOG.md`
+  - `README.md`
+  - `frontend/package.json`
+  - `frontend/package-lock.json`
+- 验收命令与结果：
+  - `backend\.venv\Scripts\python.exe scripts\check_doc_links.py`
+    → `PASS: checked=4, missing=0`。
+  - OpenAPI 路径与 README API 表 → `actual=19, readme=19`，
+    missing 0、extra 0。
+  - `npm run verify` → version 0.6.0；44 个 Vitest 用例、15/15 SFC、
+    production build 和 `check:build` 全部通过。
+- M8：`CURRENT_STATE_AUDIT.md` §11 回填四项 V1 P2，均引用
+  `2a12c99` 和真实测试名；`CHANGELOG.md` 新增 `[0.6.0]`；
+  `package.json`/`package-lock.json` 均为 0.6.0；README 目录树、
+  架构、统计矩阵和 19 个 API 已同步。
+- 发现的算法/业务 Bug：无。
+- 遗留问题：既有 Vite 主 JS 大 chunk 警告约 1.45 MB，不在 M8 范围。
+
+
+### 回执：V9 v0.6.0 独立验收（门禁 M0–M9）
+
+- 分支：`qa/V9-acceptance`
+- 提交：验收报告、截图与回执提交
+- 变更文件：
+  - `docs/ACCEPTANCE_REPORT_v0.6.0.md`
+  - `docs/images/acceptance-v0.6.0/X12-distribution-qq.png`
+  - `docs/images/acceptance-v0.6.0/X12-ttest.png`
+  - `docs/images/acceptance-v0.6.0/X12-contingency.png`
+  - `docs/images/acceptance-v0.6.0/X12-twoway-anova.png`
+  - `docs/images/acceptance-v0.6.0/X12-logistic.png`
+  - `docs/images/acceptance-v0.6.0/X12-multisheet-reset.png`
+  - `docs/plan/RECEIPTS.md`
+- 验收命令与结果：
+  - 干净 venv：`pytest -rxs --cov=app --cov-report=term`
+    → `177 passed`，xfail/skip 均为 0，总覆盖率 92%，统计模块 88%–93%。
+  - `npm run verify` → 15 个 SFC、44 个 Vitest、生产构建与 CSS 门禁通过。
+  - X4–X9 独立 SciPy / statsmodels / sklearn 对拍 → 全部通过。
+  - X10 无 Key 报告与 ZIP → 新版摘要、HTML 转义和归档结构全部通过。
+  - X11 5000 行 GBK 真实脏表 → 上传、清洗、9 个统计接口、报告和 ZIP 全程无 5xx。
+  - X13 → README 链接 4/4；API 19/19；审计 SHA 与测试名抽查有效。
+  - X14 → GitHub Actions run `47106131830` 四 job 全部 success。
+  - X12 → T 检验、卡方、双因素 ANOVA、分布 Q-Q、逻辑回归实机通过并保存截图；
+    独立 CDP 浏览器注入两 Sheet XLSX，运行分布诊断后切到“实验二”：
+    Sheet 名称正确、分析 8 行、指标选择 `0/2`、运行按钮禁用、可见结果表 0，
+    前端 10 个 reset 测试同时通过。
+- 发现的算法/业务 Bug：无新增 P0/P1。
+- 遗留问题：原生扩展仍受文件 URL 权限限制；CDP 注入已完成同等实机验证。
+- 结论：`PASS`。

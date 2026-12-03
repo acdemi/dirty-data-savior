@@ -25,7 +25,7 @@
               </span>
             </div>
             <p class="text-xs text-slate-500 mt-0.5">
-              回归 OLS + VIF · ANOVA + η² + Tukey 字母 · Pearson/Spearman 矩阵 · 标准化 PCA 载荷
+              基础检验 · 多组与多维 · 相关与建模：9 个统计工作台共享同一数据子集
             </p>
           </div>
         </div>
@@ -49,35 +49,43 @@
         </div>
       </div>
 
-      <!-- 四个分析模式子 Tab -->
-      <div class="px-4 sm:px-6 py-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <button
-          v-for="mode in analysisModes"
-          :key="mode.key"
-          type="button"
-          class="text-left rounded-xl border px-4 py-3 transition cursor-pointer"
-          :class="
-            activeMode === mode.key
-              ? 'border-indigo-500 bg-indigo-50/70 ring-1 ring-indigo-400 shadow-sm'
-              : 'border-slate-200 bg-white hover:border-indigo-200 hover:bg-slate-50'
-          "
-          @click="switchMode(mode.key)"
-        >
-          <div class="flex items-center justify-between">
-            <span class="text-sm font-bold" :class="activeMode === mode.key ? 'text-indigo-700' : 'text-slate-800'">
-              {{ mode.label }}
-            </span>
-            <span
-              v-if="results[mode.key]"
-              class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700"
-            >
-              已运行
-            </span>
+      <!-- 九个分析模式：按基础检验、多组多维、相关建模三组导航 -->
+      <div class="px-4 sm:px-6 py-4 space-y-4">
+        <div v-for="group in analysisGroups" :key="group.key" class="space-y-2">
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">{{ group.label }}</span>
+            <span class="h-px flex-1 bg-slate-200"></span>
           </div>
-          <p class="mt-1 text-[11px] leading-snug" :class="activeMode === mode.key ? 'text-indigo-600' : 'text-slate-500'">
-            {{ mode.desc }}
-          </p>
-        </button>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <button
+              v-for="mode in group.modes"
+              :key="mode.key"
+              type="button"
+              class="text-left rounded-xl border px-4 py-3 transition cursor-pointer"
+              :class="
+                activeMode === mode.key
+                  ? 'border-indigo-500 bg-indigo-50/70 ring-1 ring-indigo-400 shadow-sm'
+                  : 'border-slate-200 bg-white hover:border-indigo-200 hover:bg-slate-50'
+              "
+              @click="switchMode(mode.key)"
+            >
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-bold" :class="activeMode === mode.key ? 'text-indigo-700' : 'text-slate-800'">
+                  {{ mode.label }}
+                </span>
+                <span
+                  v-if="results[mode.key]"
+                  class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700"
+                >
+                  已运行
+                </span>
+              </div>
+              <p class="mt-1 text-[11px] leading-snug" :class="activeMode === mode.key ? 'text-indigo-600' : 'text-slate-500'">
+                {{ mode.desc }}
+              </p>
+            </button>
+          </div>
+        </div>
       </div>
 
       <div class="mx-4 sm:mx-6 mb-4 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3">
@@ -124,7 +132,7 @@
           <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800">
             {{ selectedGroupCol || '未选择分组列' }} · 已选 {{ selectedGroups.length }} / {{ currentAllGroups.length }} 组
           </span>
-          <span class="text-[11px] text-slate-500">四个分析模式共用该子集，改动后需重新运行当前分析</span>
+          <span class="text-[11px] text-slate-500">九个分析模式共用该子集，改动后需重新运行当前分析</span>
         </div>
         <span class="text-xs font-semibold text-slate-500">{{ groupPanelCollapsed ? '展开 ▼' : '收起 ▲' }}</span>
       </div>
@@ -277,6 +285,61 @@
       :is-active="isActive && activeMode === 'pca'"
       @result="(res) => onPanelResult('pca', res)"
     />
+
+    <DistributionPanel
+      v-show="activeMode === 'distribution'"
+      :file-id="fileId"
+      :columns-info="columnsInfo"
+      :group-col="effectiveGroupCol"
+      :groups="effectiveGroups"
+      :dataset-key="datasetKey"
+      :active="isActive && activeMode === 'distribution'"
+      @result="(res) => onPanelResult('distribution', res)"
+    />
+
+    <TTestPanel
+      v-show="activeMode === 'ttest'"
+      :file-id="fileId"
+      :columns-info="columnsInfo"
+      :group-col="effectiveGroupCol"
+      :groups="effectiveGroups"
+      :dataset-key="datasetKey"
+      :active="isActive && activeMode === 'ttest'"
+      @result="(res) => onPanelResult('ttest', res)"
+    />
+
+    <ContingencyPanel
+      v-show="activeMode === 'contingency'"
+      :file-id="fileId"
+      :columns-info="columnsInfo"
+      :group-col="effectiveGroupCol"
+      :groups="effectiveGroups"
+      :dataset-key="datasetKey"
+      :active="isActive && activeMode === 'contingency'"
+      @result="(res) => onPanelResult('contingency', res)"
+    />
+
+    <TwoWayAnovaPanel
+      v-show="activeMode === 'twoway'"
+      :file-id="fileId"
+      :columns-info="columnsInfo"
+      :group-col="effectiveGroupCol"
+      :groups="effectiveGroups"
+      :dataset-key="datasetKey"
+      :active="isActive && activeMode === 'twoway'"
+      @result="(res) => onPanelResult('twoway', res)"
+    />
+
+    <LogisticPanel
+      v-show="activeMode === 'logistic'"
+      :file-id="fileId"
+      :columns-info="columnsInfo"
+      :group-col="effectiveGroupCol"
+      :groups="effectiveGroups"
+      :dataset-key="datasetKey"
+      :active="isActive && activeMode === 'logistic'"
+      @result="(res) => onPanelResult('logistic', res)"
+    />
   </div>
 </template>
 
@@ -286,6 +349,11 @@ import RegressionPanel from './RegressionPanel.vue'
 import DifferencePanel from './DifferencePanel.vue'
 import CorrelationPanel from './CorrelationPanel.vue'
 import PcaPanel from './PcaPanel.vue'
+import DistributionPanel from './DistributionPanel.vue'
+import TTestPanel from './TTestPanel.vue'
+import ContingencyPanel from './ContingencyPanel.vue'
+import TwoWayAnovaPanel from './TwoWayAnovaPanel.vue'
+import LogisticPanel from './LogisticPanel.vue'
 
 const props = defineProps({
   fileId: { type: String, required: true },
@@ -301,12 +369,36 @@ const props = defineProps({
 
 const emit = defineEmits(['stats-updated', 'go-report'])
 
-const analysisModes = [
-  { key: 'regression', label: '回归与 R² 分析', desc: 'OLS 系数 · VIF 共线性 · 一元/二次拟合对比' },
-  { key: 'difference', label: '组间差异与效应量', desc: 'ANOVA · η² · Tukey HSD 字母标记' },
-  { key: 'correlation', label: '深度相关性分析', desc: 'r / r² / p 显著性矩阵 · Top 强相关对' },
-  { key: 'pca', label: 'PCA 降维与载荷', desc: '方差解释率 · PC1/PC2 分组散点' },
+const analysisGroups = [
+  {
+    key: 'basic',
+    label: '基础探索与检验',
+    modes: [
+      { key: 'distribution', label: '分布与正态诊断', desc: '直方图 · Q-Q · 偏峰度 · Shapiro-Wilk' },
+      { key: 'ttest', label: 'T 检验工作台', desc: '独立/配对/单样本 · 非参数对照 · 效应量' },
+      { key: 'contingency', label: '列联表与卡方', desc: 'Pearson χ² · Yates · Fisher · Cramér V' },
+    ],
+  },
+  {
+    key: 'multigroup',
+    label: '多组与多维',
+    modes: [
+      { key: 'difference', label: '组间差异与效应量', desc: 'ANOVA · Welch · Dunn · Tukey CLD' },
+      { key: 'twoway', label: '双因素 ANOVA', desc: 'Type II/III 主效应 · 交互作用 · 边际均值' },
+      { key: 'pca', label: 'PCA 降维与载荷', desc: '方差解释率 · PC1/PC2 分组散点' },
+    ],
+  },
+  {
+    key: 'modeling',
+    label: '相关与建模',
+    modes: [
+      { key: 'correlation', label: '深度相关性分析', desc: 'r / r² / p 显著性矩阵 · Top 强相关对' },
+      { key: 'regression', label: '回归与 R² 分析', desc: 'OLS 系数 · VIF 共线性 · 一元/二次拟合' },
+      { key: 'logistic', label: '二分类逻辑回归', desc: 'OR 95% CI · 混淆矩阵 · ROC/AUC' },
+    ],
+  },
 ]
+const analysisModes = analysisGroups.flatMap((group) => group.modes)
 
 const activeMode = ref('regression')
 const groupPanelCollapsed = ref(false)
@@ -319,6 +411,11 @@ const results = reactive({
   difference: null,
   correlation: null,
   pca: null,
+  distribution: null,
+  ttest: null,
+  contingency: null,
+  twoway: null,
+  logistic: null,
 })
 
 const availableGroupCols = computed(() => Object.keys(props.groupCandidates || {}))
@@ -411,20 +508,16 @@ function toggleGroup(grp) {
 
 function onPanelResult(kind, payload) {
   results[kind] = payload
-  emit('stats-updated', {
-    regression: results.regression,
-    difference: results.difference,
-    correlation: results.correlation,
-    pca: results.pca,
-  })
+  emit('stats-updated', snapshotResults())
+}
+
+function snapshotResults() {
+  return Object.fromEntries(analysisModes.map((mode) => [mode.key, results[mode.key]]))
 }
 
 function resetAllResults() {
-  results.regression = null
-  results.difference = null
-  results.correlation = null
-  results.pca = null
-  emit('stats-updated', { regression: null, difference: null, correlation: null, pca: null })
+  for (const mode of analysisModes) results[mode.key] = null
+  emit('stats-updated', snapshotResults())
 }
 
 function resetDatasetState() {

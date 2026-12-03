@@ -7,10 +7,40 @@
 
 ## [Unreleased]
 
-### Planned
+暂无。
 
-- GitHub Actions 持续集成。
-- 独立验收报告与最终验收收口。
+## [0.6.0] - 2026-12-03
+
+### Added
+
+- T 检验工作台：独立样本 Student/Welch t 与 Mann-Whitney U、配对 t 与
+  Wilcoxon、单样本 t 与 Wilcoxon，并输出置信区间和效应量。
+- 分类变量列联表检验：Pearson χ²、Yates 校正、2×2 自动 Fisher、
+  Cramér's V、标准化残差和堆叠百分比图。
+- 双因素方差分析：Type II/III 主效应、交互作用、偏 η²、单元均值与
+  交互作用折线图。
+- 分布探索与正态诊断：直方图、正态拟合、Q-Q 图、分位数、
+  偏度/峰度与 Shapiro-Wilk。
+- 二分类逻辑回归：OR 与 95% CI、McFadden 伪 R²、混淆矩阵、
+  ROC 曲线和 AUC。
+- 组间差异补强：方差不齐时输出 Welch ANOVA，非参数多组输出
+  Dunn 事后比较（tie 校正 + BH-FDR）与 CLD。
+- `StatsTable.vue` 支持一键复制 TSV 和 Markdown 三线表。
+- `POST /api/export/bundle` 一键导出包含数据、报告、统计摘要和清洗审计的 ZIP。
+
+### Fixed
+
+- PCA 自动剔除零方差列，避免生成 `eigenvalue=0` 的伪主成分。
+- `n=1` 组的标准差和标准误返回 `null`，跳过比较的 warning 明确写出 `n<2`。
+- 数值分组列的整数值浮点标签完成规范化，前端传 `"1"` 可匹配后端 `1.0`。
+- 折叠态图表导出 PNG 前自动展开并刷新尺寸；增加父容器 `ResizeObserver`。
+
+### Changed
+
+- 统计工作台扩展为 9 个面板，按“基础探索与检验、多组与多维、
+  相关与建模”三组组织；切换数据集时全部清空。
+- 规则报告与统计摘要接入 5 类新统计结果，继续执行零明细注入和 XSS 转义。
+- 前端版本更新为 `0.6.0`。
 
 ## [0.5.1] - 2026-12-03
 

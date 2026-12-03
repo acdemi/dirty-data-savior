@@ -39,7 +39,7 @@ SYSTEM_PROMPT = """你是一名资深数据分析师与工程排查专家。请�
 ## 五、下一步分析建议
 - 基于当前数据特征（如时间序列列、分类维度、数值特征），给出 2~4 条具体的后续建模、深入归因或监控预警建议。
 
-【深度统计引用要求】若输入 JSON 含 deep_statistics 字段，必须在第三章直接引用其中的精确数值：回归模型的 R²、调整后 R²、整体 F 检验 p 值、VIF（> 10 时必须明确指出多重共线性风险）、一元线性与二次多项式拟合公式对比、ANOVA 的 η² 效应量与解释比例、Tukey HSD 字母标记、Top 相关系数 r 与 r²、PCA 各主成分方差解释率与主导载荷指标。严禁改写、四舍五入到不同位数或自行推算这些数值。
+【深度统计引用要求】若输入 JSON 含 deep_statistics 字段，必须在第三章直接引用其中的精确数值：回归模型的 R²、调整后 R²、整体 F 检验 p 值、VIF（> 10 时必须明确指出多重共线性风险）、一元线性与二次多项式拟合公式对比、ANOVA 的 η² 效应量与解释比例、Tukey HSD 字母标记、Top 相关系数 r 与 r²、PCA 各主成分方差解释率与主导载荷指标；若含 T 检验、列联表、双因素 ANOVA、分布诊断或逻辑回归，还须引用相应统计量、p 值、效应量、AUC/OR。严禁改写、四舍五入到不同位数或自行推算这些数值。
 """
 
 
@@ -248,6 +248,180 @@ def _build_deep_stats_digest(stats_summary: Optional[Dict[str, Any]]) -> Optiona
             ],
             "dominant_loadings": pca.get("dominant_loadings") or {},
             "error_detail": pca.get("error_detail"),
+        }
+
+    ttest = stats_summary.get("ttest")
+    if isinstance(ttest, dict):
+        def _test_block(item: Any) -> Optional[Dict[str, Any]]:
+            if not isinstance(item, dict):
+                return None
+            return {
+                "method": item.get("method"),
+                "statistic_name": item.get("statistic_name"),
+                "statistic": _round_or_none(item.get("statistic"), 6),
+                "df": _round_or_none(item.get("df"), 4),
+                "p_value": _round_or_none(item.get("p_value"), 6),
+                "mean_difference": _round_or_none(item.get("mean_difference"), 6),
+                "ci_low": _round_or_none(item.get("ci_low"), 6),
+                "ci_high": _round_or_none(item.get("ci_high"), 6),
+                "sig_label": item.get("sig_label"),
+            }
+
+        effects = ttest.get("effect_sizes") or {}
+        digest["ttest"] = {
+            "mode": ttest.get("mode"),
+            "alternative": ttest.get("alternative"),
+            "group_col": ttest.get("group_col"),
+            "metric": ttest.get("metric"),
+            "metric_a": ttest.get("metric_a"),
+            "metric_b": ttest.get("metric_b"),
+            "test_value": _round_or_none(ttest.get("test_value"), 6),
+            "recommended_parametric": ttest.get("recommended_parametric"),
+            "parametric": _test_block(ttest.get("parametric")),
+            "nonparametric": _test_block(ttest.get("nonparametric")),
+            "effect_sizes": {
+                "cohen_d": _round_or_none(effects.get("cohen_d"), 4),
+                "hedges_g": _round_or_none(effects.get("hedges_g"), 4),
+                "cohen_dz": _round_or_none(effects.get("cohen_dz"), 4),
+                "rank_biserial_r": _round_or_none(
+                    effects.get("rank_biserial_r"), 4
+                ),
+            },
+            "error_detail": ttest.get("error_detail"),
+        }
+
+    contingency = stats_summary.get("contingency")
+    if isinstance(contingency, dict):
+        def _contingency_test(item: Any) -> Optional[Dict[str, Any]]:
+            if not isinstance(item, dict):
+                return None
+            return {
+                "method": item.get("method"),
+                "statistic": _round_or_none(item.get("statistic"), 6),
+                "p_value": _round_or_none(item.get("p_value"), 6),
+                "dof": item.get("dof"),
+                "odds_ratio": _round_or_none(item.get("odds_ratio"), 6),
+                "sig_label": item.get("sig_label"),
+            }
+
+        digest["contingency"] = {
+            "row_col": contingency.get("row_col"),
+            "col_col": contingency.get("col_col"),
+            "n_obs": contingency.get("n_obs"),
+            "primary_test": _contingency_test(contingency.get("primary_test")),
+            "pearson": _contingency_test(contingency.get("pearson")),
+            "yates": _contingency_test(contingency.get("yates")),
+            "fisher": _contingency_test(contingency.get("fisher")),
+            "cramers_v": _round_or_none(contingency.get("cramers_v"), 6),
+            "min_expected": _round_or_none(
+                contingency.get("min_expected"), 6
+            ),
+            "expected_lt5_ratio": _round_or_none(
+                contingency.get("expected_lt5_ratio"), 6
+            ),
+            "error_detail": contingency.get("error_detail"),
+        }
+
+    twoway = stats_summary.get("twoway")
+    if isinstance(twoway, dict):
+        digest["twoway"] = {
+            "factor_a": twoway.get("factor_a"),
+            "factor_b": twoway.get("factor_b"),
+            "metric": twoway.get("metric"),
+            "ss_type": twoway.get("ss_type"),
+            "terms": [
+                {
+                    "term": item.get("term"),
+                    "label": item.get("label"),
+                    "f_stat": _round_or_none(item.get("f_stat"), 6),
+                    "p_value": _round_or_none(item.get("p_value"), 6),
+                    "partial_eta_sq": _round_or_none(
+                        item.get("partial_eta_sq"), 6
+                    ),
+                    "sig_label": item.get("sig_label"),
+                }
+                for item in twoway.get("anova") or []
+                if isinstance(item, dict)
+            ],
+            "error_detail": twoway.get("error_detail"),
+        }
+
+    distribution = stats_summary.get("distribution")
+    if isinstance(distribution, dict):
+        digest["distribution"] = {
+            "results": [
+                {
+                    "metric": item.get("metric"),
+                    "n": item.get("n"),
+                    "missing": item.get("missing"),
+                    "mean": _round_or_none(item.get("mean"), 6),
+                    "sd": _round_or_none(item.get("sd"), 6),
+                    "skewness": _round_or_none(item.get("skewness"), 6),
+                    "kurtosis": _round_or_none(item.get("kurtosis"), 6),
+                    "p5": _round_or_none(item.get("p5"), 6),
+                    "p50": _round_or_none(item.get("p50"), 6),
+                    "p95": _round_or_none(item.get("p95"), 6),
+                    "normality": {
+                        "statistic": _round_or_none(
+                            (item.get("normality") or {}).get("statistic"), 6
+                        ),
+                        "p_value": _round_or_none(
+                            (item.get("normality") or {}).get("p_value"), 6
+                        ),
+                        "is_normal": (item.get("normality") or {}).get(
+                            "is_normal"
+                        ),
+                    },
+                    "error_detail": item.get("error_detail"),
+                }
+                for item in distribution.get("results") or []
+                if isinstance(item, dict)
+            ],
+            "error_detail": distribution.get("error_detail"),
+        }
+
+    logistic = stats_summary.get("logistic")
+    if isinstance(logistic, dict):
+        model = logistic.get("model") or {}
+        metrics = logistic.get("metrics") or {}
+        digest["logistic"] = {
+            "target_y": logistic.get("target_y"),
+            "feature_xs": logistic.get("feature_xs") or [],
+            "positive_label": logistic.get("positive_label"),
+            "negative_label": logistic.get("negative_label"),
+            "model": {
+                "n": model.get("n"),
+                "pseudo_r2": _round_or_none(model.get("pseudo_r2"), 6),
+                "llr_p": _round_or_none(model.get("llr_p"), 6),
+                "converged": model.get("converged"),
+            },
+            "coefficients": [
+                {
+                    "variable": item.get("variable"),
+                    "coef": _round_or_none(item.get("coef"), 6),
+                    "p_value": _round_or_none(item.get("p_value"), 6),
+                    "odds_ratio": _round_or_none(
+                        item.get("odds_ratio"), 6
+                    ),
+                    "or_ci_low": _round_or_none(
+                        item.get("or_ci_low"), 6
+                    ),
+                    "or_ci_high": _round_or_none(
+                        item.get("or_ci_high"), 6
+                    ),
+                    "sig_label": item.get("sig_label"),
+                }
+                for item in logistic.get("coefficients") or []
+                if isinstance(item, dict)
+            ],
+            "metrics": {
+                "accuracy": _round_or_none(metrics.get("accuracy"), 6),
+                "precision": _round_or_none(metrics.get("precision"), 6),
+                "recall": _round_or_none(metrics.get("recall"), 6),
+                "f1": _round_or_none(metrics.get("f1"), 6),
+                "auc": _round_or_none(metrics.get("auc"), 6),
+            },
+            "error_detail": logistic.get("error_detail"),
         }
 
     if len(digest) <= 1:
@@ -730,6 +904,154 @@ def _build_fallback_markdown(summary: Dict[str, Any], reason_tag: str = "演示�
                 )
                 if dominant_text:
                     lines.append(f"- **主导载荷指标**：{dominant_text}，可作为后续降维综合评分或聚类的主特征。")
+
+        ttest = deep.get("ttest") or {}
+        if ttest:
+            if ttest.get("error_detail"):
+                lines.append(
+                    f"- **T 检验未完成**：{_escape_md_inline(ttest['error_detail'])}"
+                )
+            else:
+                metric_parts = [
+                    str(ttest.get(key))
+                    for key in ("metric", "metric_a", "metric_b")
+                    if ttest.get(key)
+                ]
+                metric_text = " vs ".join(
+                    f"`{_escape_md_inline(item)}`" for item in metric_parts
+                ) or "所选指标"
+                parametric = ttest.get("parametric") or {}
+                nonparametric = ttest.get("nonparametric") or {}
+                effects = ttest.get("effect_sizes") or {}
+                lines.append(
+                    f"- **T 检验（{_escape_md_inline(ttest.get('mode'))}，"
+                    f"{_escape_md_inline(ttest.get('alternative'))}，{metric_text}）**："
+                    f"{_escape_md_inline(parametric.get('method'))} "
+                    f"{_escape_md_inline(parametric.get('statistic_name'))} = "
+                    f"{_fmt_num(parametric.get('statistic'), 6)}，"
+                    f"$p = {_fmt_num(parametric.get('p_value'), 6)}$；"
+                    f"非参数 {_escape_md_inline(nonparametric.get('method'))} "
+                    f"{_escape_md_inline(nonparametric.get('statistic_name'))} = "
+                    f"{_fmt_num(nonparametric.get('statistic'), 6)}，"
+                    f"$p = {_fmt_num(nonparametric.get('p_value'), 6)}$。"
+                )
+                lines.append(
+                    f"- **T 检验效应量**：Cohen's d = "
+                    f"{_fmt_num(effects.get('cohen_d'))}，Hedges' g = "
+                    f"{_fmt_num(effects.get('hedges_g'))}，d_z = "
+                    f"{_fmt_num(effects.get('cohen_dz'))}，秩二列 r = "
+                    f"{_fmt_num(effects.get('rank_biserial_r'))}。"
+                )
+
+        contingency = deep.get("contingency") or {}
+        if contingency:
+            row_col = _escape_md_inline(contingency.get("row_col"))
+            col_col = _escape_md_inline(contingency.get("col_col"))
+            if contingency.get("error_detail"):
+                lines.append(
+                    f"- **列联表检验未完成**：`{row_col}` × `{col_col}` —— "
+                    f"{_escape_md_inline(contingency['error_detail'])}"
+                )
+            else:
+                primary = contingency.get("primary_test") or {}
+                lines.append(
+                    f"- **列联表检验（`{row_col}` × `{col_col}`，"
+                    f"$N={contingency.get('n_obs')}$）**："
+                    f"{_escape_md_inline(primary.get('method'))} 统计量 = "
+                    f"{_fmt_num(primary.get('statistic'), 6)}，"
+                    f"$p = {_fmt_num(primary.get('p_value'), 6)}$，"
+                    f"Cramér's V = {_fmt_num(contingency.get('cramers_v'), 6)}，"
+                    f"最小期望频数 = {_fmt_num(contingency.get('min_expected'), 3)}。"
+                )
+
+        twoway = deep.get("twoway") or {}
+        if twoway:
+            factor_a = _escape_md_inline(twoway.get("factor_a"))
+            factor_b = _escape_md_inline(twoway.get("factor_b"))
+            metric = _escape_md_inline(twoway.get("metric"))
+            if twoway.get("error_detail"):
+                lines.append(
+                    f"- **双因素 ANOVA 未完成**：`{metric}` ~ "
+                    f"`{factor_a}` × `{factor_b}` —— "
+                    f"{_escape_md_inline(twoway['error_detail'])}"
+                )
+            else:
+                term_text = "；".join(
+                    f"{_escape_md_inline(item.get('label'))} "
+                    f"$F = {_fmt_num(item.get('f_stat'), 4)}$，"
+                    f"$p = {_fmt_num(item.get('p_value'), 6)}$，"
+                    f"$\\eta_p^2 = {_fmt_num(item.get('partial_eta_sq'), 4)}$"
+                    for item in twoway.get("terms") or []
+                    if item.get("term") != "residual"
+                )
+                lines.append(
+                    f"- **双因素 ANOVA（`{metric}` ~ `{factor_a}` × "
+                    f"`{factor_b}`，Type {twoway.get('ss_type')}）**："
+                    f"{term_text or '未返回可解释效应项'}。"
+                )
+
+        distribution = deep.get("distribution") or {}
+        if distribution:
+            distribution_items = distribution.get("results") or []
+            if distribution.get("error_detail") and not distribution_items:
+                lines.append(
+                    f"- **分布诊断未完成**：{_escape_md_inline(distribution['error_detail'])}"
+                )
+            for item in distribution_items[:10]:
+                metric = _escape_md_inline(item.get("metric"))
+                normality = item.get("normality") or {}
+                if item.get("error_detail"):
+                    lines.append(
+                        f"- **分布诊断 `{metric}`**："
+                        f"{_escape_md_inline(item['error_detail'])}"
+                    )
+                    continue
+                lines.append(
+                    f"- **分布诊断 `{metric}`（$N={item.get('n')}$，"
+                    f"缺失 {item.get('missing')}）**：偏度 = "
+                    f"{_fmt_num(item.get('skewness'))}，超额峰度 = "
+                    f"{_fmt_num(item.get('kurtosis'))}，P5/P50/P95 = "
+                    f"{_fmt_num(item.get('p5'))} / {_fmt_num(item.get('p50'))} / "
+                    f"{_fmt_num(item.get('p95'))}；Shapiro-Wilk $p = "
+                    f"{_fmt_num(normality.get('p_value'), 6)}$。"
+                )
+
+        logistic = deep.get("logistic") or {}
+        if logistic:
+            target = _escape_md_inline(logistic.get("target_y"))
+            if logistic.get("error_detail"):
+                lines.append(
+                    f"- **逻辑回归未完成**：因变量 `{target}` —— "
+                    f"{_escape_md_inline(logistic['error_detail'])}"
+                )
+            else:
+                model = logistic.get("model") or {}
+                metrics = logistic.get("metrics") or {}
+                lines.append(
+                    f"- **二分类逻辑回归（`{target}`，正类 "
+                    f"`{_escape_md_inline(logistic.get('positive_label'))}`）**："
+                    f"$N={model.get('n')}$，McFadden 伪 $R^2 = "
+                    f"{_fmt_num(model.get('pseudo_r2'))}$，AUC = "
+                    f"{_fmt_num(metrics.get('auc'))}$，准确率 = "
+                    f"{_fmt_pct(metrics.get('accuracy'), 1)}，F1 = "
+                    f"{_fmt_num(metrics.get('f1'))}。"
+                )
+                significant = [
+                    item
+                    for item in logistic.get("coefficients") or []
+                    if item.get("variable") != "const"
+                    and _p_value_below_alpha(item.get("p_value"))
+                ]
+                if significant:
+                    detail = "、".join(
+                        f"`{_escape_md_inline(item.get('variable'))}`"
+                        f"（OR = {_fmt_num(item.get('odds_ratio'), 6)}，"
+                        f"95% CI {_fmt_num(item.get('or_ci_low'), 6)}"
+                        f"–{_fmt_num(item.get('or_ci_high'), 6)}，"
+                        f"$p = {_fmt_num(item.get('p_value'), 6)}$）"
+                        for item in significant
+                    )
+                    lines.append(f"- **逻辑回归显著 OR**：{detail}。")
 
     lines.extend(
         [

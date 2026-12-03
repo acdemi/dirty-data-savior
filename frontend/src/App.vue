@@ -644,6 +644,8 @@
 
           <ReportPanel
             v-if="statsResults || analysisResult"
+            :file-id="uploadData.file_id"
+            :dataset-key="datasetKey"
             :filename="uploadData.filename"
             :clean-result="cleanData"
             :analysis-result="analysisResult"
@@ -754,7 +756,7 @@ function onDataCleaned(cleanRes) {
   cleanVersion.value += 1
 }
 
-// Tab2 四个深度统计模式的最近一次结果：{ regression, difference, correlation, pca }
+// Tab2 九个统计模式的最近一次结果。
 function onStatsUpdated(payload) {
   statsResults.value = payload || null
 }
@@ -786,6 +788,7 @@ onMounted(async () => {
 watch(
   datasetKey,
   async () => {
+    statsResults.value = null
     if (!fileId.value) {
       resetDefaultAnalysis()
       return

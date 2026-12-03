@@ -8,14 +8,32 @@ import RegressionPanel from '../RegressionPanel.vue'
 import DifferencePanel from '../DifferencePanel.vue'
 import CorrelationPanel from '../CorrelationPanel.vue'
 import PcaPanel from '../PcaPanel.vue'
+import DistributionPanel from '../DistributionPanel.vue'
+import TTestPanel from '../TTestPanel.vue'
+import ContingencyPanel from '../ContingencyPanel.vue'
+import TwoWayAnovaPanel from '../TwoWayAnovaPanel.vue'
+import LogisticPanel from '../LogisticPanel.vue'
 
-const nullStats = { regression: null, difference: null, correlation: null, pca: null }
+const nullStats = {
+  regression: null,
+  difference: null,
+  correlation: null,
+  pca: null,
+  distribution: null,
+  ttest: null,
+  contingency: null,
+  twoway: null,
+  logistic: null,
+}
 
 function panelStub(name) {
   return defineComponent({
     name,
     emits: ['result'],
-    props: { datasetKey: { type: String, default: '' } },
+    props: {
+      datasetKey: { type: String, default: '' },
+      active: { type: Boolean, default: false },
+    },
     setup() {
       return () => h('div', { 'data-panel': name })
     },
@@ -27,6 +45,11 @@ const panelStubs = {
   DifferencePanel: panelStub('DifferencePanel'),
   CorrelationPanel: panelStub('CorrelationPanel'),
   PcaPanel: panelStub('PcaPanel'),
+  DistributionPanel: panelStub('DistributionPanel'),
+  TTestPanel: panelStub('TTestPanel'),
+  ContingencyPanel: panelStub('ContingencyPanel'),
+  TwoWayAnovaPanel: panelStub('TwoWayAnovaPanel'),
+  LogisticPanel: panelStub('LogisticPanel'),
 }
 
 function childProps(overrides = {}) {
@@ -60,10 +83,11 @@ describe('dataset switch reset', () => {
 
     expect(wrapper.text()).toContain('子集：site')
 
-    const oldResult = { model: 'old' }
-    wrapper.findComponent({ name: 'RegressionPanel' }).vm.$emit('result', oldResult)
+    for (const name of Object.keys(panelStubs)) {
+      wrapper.findComponent({ name }).vm.$emit('result', { panel: name })
+    }
     await nextTick()
-    expect(wrapper.text()).toContain('已运行')
+    expect((wrapper.text().match(/已运行/g) || [])).toHaveLength(9)
 
     const eventCountBeforeReset = wrapper.emitted('stats-updated')?.length || 0
     await wrapper.setProps({
@@ -121,5 +145,18 @@ describe('dataset switch reset', () => {
     } else {
       expect(wrapper.text()).toContain('已选 0 项')
     }
+  })
+
+  it.each([
+    ['distribution', DistributionPanel],
+    ['ttest', TTestPanel],
+    ['contingency', ContingencyPanel],
+    ['twoway', TwoWayAnovaPanel],
+    ['logistic', LogisticPanel],
+  ])('emits a null result from the %s panel when datasetKey changes', async (_name, component) => {
+    const wrapper = shallowMount(component, { props: childProps() })
+    await wrapper.setProps({ datasetKey: 'file-1#Sheet2#0' })
+    await nextTick()
+    expect(wrapper.emitted('result').at(-1)).toEqual([null])
   })
 })

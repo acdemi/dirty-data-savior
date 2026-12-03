@@ -265,6 +265,15 @@ class CldResult(BaseModel):
     note: str = Field("", description="备注")
 
 
+class WelchAnovaResult(BaseModel):
+    f_stat: Optional[float] = Field(None, description="Welch ANOVA F 统计量")
+    df_num: Optional[float] = Field(None, description="Welch ANOVA 分子自由度")
+    df_denom: Optional[float] = Field(None, description="Welch-Satterthwaite 分母自由度")
+    p_value: Optional[float] = Field(None, description="Welch ANOVA P 值")
+    is_significant: Optional[bool] = Field(None, description="p < 0.05")
+    note: str = Field("", description="适用条件与解释说明")
+
+
 class DifferenceResponse(BaseModel):
     file_id: str = Field(..., description="文件唯一ID")
     source: StatsSource = Field("cleaned", description="数据来源")
@@ -283,6 +292,12 @@ class DifferenceResponse(BaseModel):
     kruskal: KruskalResult = Field(default_factory=KruskalResult)
     posthoc: PosthocResult = Field(default_factory=PosthocResult)
     cld: CldResult = Field(default_factory=CldResult)
+    welch_anova: Optional[WelchAnovaResult] = Field(
+        None, description="方差不齐时参考的 Welch ANOVA 结果"
+    )
+    dunn_cld: Optional[CldResult] = Field(
+        None, description="非参数 Dunn 事后比较与 BH-FDR 紧凑字母标记"
+    )
     warnings: List[str] = Field(default_factory=list, description="分析过程中的中文提示")
     error_detail: Optional[str] = Field(None, description="失败时的中文原因")
 

@@ -1,6 +1,10 @@
+import io
+import json
+import zipfile
 from pathlib import Path
 from typing import Any
 
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
@@ -17,6 +21,11 @@ from app.schemas.stats import (
     PcaResponse,
     RegressionResponse,
 )
+from app.schemas.stats_contingency import ContingencyResponse
+from app.schemas.stats_distribution import DistributionResponse
+from app.schemas.stats_logistic import LogisticResponse
+from app.schemas.stats_ttest import TTestResponse
+from app.schemas.stats_twoway import TwoWayAnovaResponse
 from app.services import reporter
 
 
@@ -215,3 +224,125 @@ def test_default_analysis_drives_report_without_deep_statistics(
         significant = summary["hypothesis_testing"]["significant_items_p_lt_0_05"]
         assert significant
         assert all(item["p_value"] < 0.05 for item in significant)
+
+
+def test_v7_new_stats_routes_and_bundle_export(
+    client: TestClient,
+    make_csv: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """五个新统计接口可经 HTTP 调用，ZIP 包含数据、报告、摘要与清洗审计。"""
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    monkeypatch.setattr(reporter, "ENV_PATH", tmp_path / "missing.env")
+    rows = []
+    for index in range(48):
+        rows.append(
+            {
+                "factor_a": "低" if index % 2 == 0 else "高",
+                "factor_b": "对照" if (index // 2) % 2 == 0 else "处理",
+                "metric": float(index) + (index % 5) * 0.3,
+                "metric_2": float((index * 7) % 11 + 1),
+                "outcome": 1 if (index * 5 + index // 3) % 7 < 3 else 0,
+                "cat_a": "是" if index % 3 else "否",
+                "cat_b": "甲" if index % 4 < 2 else "乙",
+            }
+        )
+    dataframe = pd.DataFrame(rows)
+    upload = client.post(
+        "/api/upload",
+        files={"file": ("v7_stats.csv", make_csv(dataframe), "text/csv")},
+    )
+    assert upload.status_code == 200, upload.text
+    profile = upload.json()
+    file_id = profile["file_id"]
+
+    ttest = _validated(
+        client.post(
+            "/api/stats/ttest",
+            json={
+                "file_id": file_id,
+                "mode": "independent",
+                "group_col": "factor_a",
+                "selected_groups": ["低", "高"],
+                "metric": "metric",
+            },
+        ),
+        TTestResponse,
+    )
+    assert ttest.parametric
+
+    contingency = _validated(
+        client.post(
+            "/api/stats/contingency",
+            json={
+                "file_id": file_id,
+                "row_col": "cat_a",
+                "col_col": "cat_b",
+            },
+        ),
+        ContingencyResponse,
+    )
+    assert contingency.primary_test
+
+    twoway = _validated(
+        client.post(
+            "/api/stats/twoway",
+            json={
+                "file_id": file_id,
+                "factor_a": "factor_a",
+                "factor_b": "factor_b",
+                "metric": "metric",
+            },
+        ),
+        TwoWayAnovaResponse,
+    )
+    assert twoway.anova
+
+    distribution = _validated(
+        client.post(
+            "/api/stats/distribution",
+            json={"file_id": file_id, "metrics": ["metric", "metric_2"]},
+        ),
+        DistributionResponse,
+    )
+    assert distribution.results
+
+    logistic = _validated(
+        client.post(
+            "/api/stats/logistic",
+            json={
+                "file_id": file_id,
+                "target_y": "outcome",
+                "feature_xs": ["metric", "metric_2"],
+            },
+        ),
+        LogisticResponse,
+    )
+    assert logistic.model.n > 0
+
+    summary = {
+        "included_modes": ["T 检验工作台", "列联表与卡方"],
+        "ttest": ttest.model_dump(),
+        "contingency": contingency.model_dump(),
+    }
+    report_markdown = "# 测试报告\n\n## 三、核心统计发现\n\n规则报告正文。"
+    export = client.post(
+        "/api/export/bundle",
+        json={
+            "file_id": file_id,
+            "filename": "v7_stats.csv",
+            "report_markdown": report_markdown,
+            "stats_summary": summary,
+            "cleaning_logs": ["未执行清洗"],
+        },
+    )
+    assert export.status_code == 200, export.text
+    assert export.headers["content-type"].startswith("application/zip")
+    with zipfile.ZipFile(io.BytesIO(export.content)) as archive:
+        names = set(archive.namelist())
+        assert {"parsed.csv", "diagnostic_report.md", "stats_summary.json"} <= names
+        assert "stats_summary.csv" in names
+        assert "cleaning_audit.txt" in names
+        assert archive.read("diagnostic_report.md").decode("utf-8") == report_markdown
+        assert json.loads(archive.read("stats_summary.json"))["included_modes"]

@@ -159,4 +159,73 @@ describe('buildDeepStatsSummary', () => {
     expect(summary.correlation.top_pairs).toEqual([])
     expect(summary.correlation.error_detail).toBeUndefined()
   })
+
+  it('压缩 V7 五类新统计并剔除 ROC、矩阵、单元明细等大数组', () => {
+    const summary = buildDeepStatsSummary({
+      ttest: {
+        mode: 'independent',
+        metric: 'yield',
+        parametric: { method: 'Welch', statistic: 2.4, p_value: 0.02 },
+        nonparametric: { method: 'Mann-Whitney', statistic: 101, p_value: 0.03 },
+        effect_sizes: { cohen_d: 0.6, hedges_g: 0.59 },
+        plot: [[1, 2]],
+      },
+      contingency: {
+        row_col: 'group',
+        col_col: 'result',
+        primary_test: { method: 'Fisher', statistic: 2.1, p_value: 0.01 },
+        cramers_v: 0.31,
+        observed: [[10, 4], [3, 12]],
+      },
+      twoway: {
+        factor_a: 'temperature',
+        factor_b: 'treatment',
+        metric: 'yield',
+        ss_type: 2,
+        anova: [
+          { term: 'interaction', label: '交互作用', f_stat: 4.2, p_value: 0.02, partial_eta_sq: 0.1 },
+        ],
+        cell_stats: [{ factor_a: 'A', factor_b: 'X', n: 3 }],
+      },
+      distribution: {
+        results: [
+          {
+            metric: 'yield',
+            n: 30,
+            skewness: 0.2,
+            kurtosis: -0.3,
+            normality: { p_value: 0.06 },
+            histogram: { counts: [1, 2, 3] },
+            qq: { points: [[1, 2]] },
+          },
+        ],
+      },
+      logistic: {
+        target_y: 'pass',
+        feature_xs: ['yield'],
+        positive_label: 'yes',
+        coefficients: [{ variable: 'yield', coef: 1.2, odds_ratio: 3.3, p_value: 0.01 }],
+        model: { n: 30, pseudo_r2: 0.2 },
+        metrics: { auc: 0.83 },
+        roc: { points: [[0, 0], [1, 1]] },
+      },
+    })
+
+    expect(summary.included_modes).toEqual(
+      expect.arrayContaining([
+        'T 检验工作台',
+        '列联表与卡方',
+        '双因素 ANOVA',
+        '分布与正态诊断',
+        '二分类逻辑回归',
+      ])
+    )
+    expect(summary.ttest.parametric.p_value).toBe(0.02)
+    expect(summary.contingency).not.toHaveProperty('observed')
+    expect(summary.twoway).not.toHaveProperty('cell_stats')
+    expect(summary.distribution.results[0]).not.toHaveProperty('histogram')
+    expect(summary.distribution.results[0]).not.toHaveProperty('qq')
+    expect(summary.logistic).not.toHaveProperty('roc')
+    expect(summary.logistic.coefficients[0].odds_ratio).toBe(3.3)
+  })
 })

@@ -161,6 +161,13 @@ def test_pca_handles_nan_and_constant_column_without_nonfinite_output(
     )
     assert result["n_samples"] == 19
     assert any("constant" in warning for warning in result["warnings"])
+    assert "constant" not in result["metrics"]
+    assert result["n_features"] == 2
+    assert all(
+        item["eigenvalue"] is not None and item["eigenvalue"] > 0
+        for item in result["components_summary"]
+    )
+    assert len(result["components_summary"]) == 2
     json.dumps(result, allow_nan=False)
 
 

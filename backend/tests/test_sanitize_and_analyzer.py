@@ -75,6 +75,14 @@ def test_classify_columns_and_descriptive_statistics() -> None:
     assert descriptive["constant"].std == 0.0
 
 
+def test_descriptive_standard_deviation_is_null_for_single_observation() -> None:
+    df = pd.DataFrame({"only_one": [12.5]})
+    descriptive = analyzer.compute_descriptive_stats(df, ["only_one"])
+    assert descriptive[0].count == 1
+    assert descriptive[0].mean == pytest.approx(12.5)
+    assert descriptive[0].std is None
+
+
 def test_group_significance_uses_welch_and_anova() -> None:
     rng = np.random.default_rng(42)
     value = np.concatenate(
