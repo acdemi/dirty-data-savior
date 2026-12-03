@@ -125,10 +125,6 @@ def test_near_collinearity_sets_warning(
     assert any("VIF" in warning for warning in result["warnings"])
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-T2-02: 常数因变量仍返回线性拟合对象，未显式标记无法解释模型",
-)
 def test_constant_target_degrades_without_uncaught_exception(
     register_df: Callable[[pd.DataFrame], str],
 ) -> None:

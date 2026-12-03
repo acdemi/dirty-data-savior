@@ -491,6 +491,12 @@ def run_regression(req: RegressionRequest) -> Dict[str, Any]:
             )
             return sanitize_json(result)
 
+        if float(data[req.target_y].std(ddof=1)) <= 0:
+            result["error_detail"] = (
+                "因变量 '" + req.target_y + "' 方差为 0（常数），无法进行回归分析。"
+            )
+            return sanitize_json(result)
+
         kept: List[str] = []
         for name in features:
             if float(data[name].std(ddof=1)) <= 0:
