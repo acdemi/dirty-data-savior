@@ -189,10 +189,6 @@ def test_infer_column_role_recognizes_unnamed_and_replicate_sequences() -> None:
     assert profiler.infer_column_role("时间", native_datetime, False, 3) == "datetime"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-T1-01: 整数编码的分组列在关键词判断前进入 numeric 分支",
-)
 def test_infer_column_role_keeps_integer_group_column_as_group() -> None:
     series = pd.Series([1, 1, 2, 2, 3, 3], dtype="int64")
 

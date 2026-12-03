@@ -293,7 +293,11 @@ def infer_column_role(
     if pd.api.types.is_datetime64_any_dtype(series):
         return "datetime"
 
-    # 2. 数值类型（排除布尔列）
+    # 2. 明确的分组关键词优先于数值类型，兼容 1/2/3 这类整数编码分组
+    if is_group_keyword and not is_rep_keyword:
+        return "group"
+
+    # 3. 数值类型（排除布尔列）
     if pd.api.types.is_numeric_dtype(series) and not pd.api.types.is_bool_dtype(series):
         is_int_like = pd.api.types.is_integer_dtype(valid) or bool(
             np.all(np.equal(np.mod(valid.to_numpy(dtype=float), 1), 0))
@@ -327,7 +331,7 @@ def infer_column_role(
 
         return "numeric"
 
-    # 3. 文本 / 类别列：若表头明确包含 分组/组别/处理/group/treatment -> 优先设为 group
+    # 4. 文本 / 类别列：若表头明确包含 分组/组别/处理/group/treatment -> 优先设为 group
     if is_group_keyword:
         return "group"
 
@@ -337,7 +341,7 @@ def infer_column_role(
     if is_rep_keyword and nunique >= len(sample_str) * 0.9:
         return "replicate_id"
 
-    # 检测是否为时间列
+    # 5. 检测是否为时间列
     mostly_pure_digits = sample_str.str.match(r"^\d+(\.\d+)?$").mean() > 0.5
     if not mostly_pure_digits:
         with warnings.catch_warnings():
@@ -346,7 +350,7 @@ def infer_column_role(
         if int(parsed.notna().sum()) / len(valid) > 0.8:
             return "datetime"
 
-    # 4. 文本/分类列存在重复值（如 40 个处理组） -> group
+    # 6. 文本/分类列存在重复值（如 40 个处理组） -> group
     if nunique >= 2 and nunique < len(sample_str):
         return "group"
 
