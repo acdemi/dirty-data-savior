@@ -52,8 +52,10 @@ describe('statsFormat 数值格式化', () => {
 
   it('统一显著性文本、配色和结论', () => {
     expect(sigText(null)).toBe('')
+    expect(sigText('-')).toBe('—')
     expect(sigText('***')).toBe('***')
     expect(sigClass('')).toBe('text-slate-400')
+    expect(sigClass('-')).toBe('text-slate-400')
     expect(sigClass('ns')).toBe('text-slate-400')
     expect(sigClass('**')).toContain('font-bold')
     expect(pValueClass(null)).toBe('text-slate-400')

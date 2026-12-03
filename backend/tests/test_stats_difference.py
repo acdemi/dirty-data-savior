@@ -142,6 +142,44 @@ def test_control_group_order_and_fdr_bh_correction(
     assert "FDR" in result["posthoc"]["method"]
 
 
+def test_control_group_fdr_only_counts_and_adjusts_executed_comparisons(
+    register_df: Callable[[pd.DataFrame], str],
+) -> None:
+    rng = np.random.default_rng(42)
+    groups = {
+        "A": rng.normal(10.0, 1.0, 8),
+        "B": np.array([11.0]),
+        "C": rng.normal(13.0, 1.0, 8),
+    }
+    result = _run_difference(
+        register_df,
+        groups,
+        control_group="A",
+    )
+
+    comparisons = {
+        item["group"]: item for item in result["posthoc"]["comparisons"]
+    }
+    singleton = comparisons["B"]
+    assert singleton["p_value"] is None
+    assert singleton["p_adj"] is None
+    assert singleton["sig_label"] == "-"
+
+    expected_p = float(
+        stats.ttest_ind(groups["C"], groups["A"], equal_var=False).pvalue
+    )
+    _, expected_adjusted, _, _ = multipletests(
+        [expected_p], alpha=0.05, method="fdr_bh"
+    )
+    executed = comparisons["C"]
+    assert executed["p_value"] == pytest.approx(round(expected_p, 6), abs=1e-6)
+    assert executed["p_adj"] == pytest.approx(
+        round(float(expected_adjusted[0]), 6), abs=1e-6
+    )
+    assert "共执行 1 次" in result["posthoc"]["note"]
+    assert any("B" in warning and "未执行" in warning for warning in result["warnings"])
+
+
 def test_tukey_hsd_matches_statsmodels(register_df: Callable[[pd.DataFrame], str]) -> None:
     rng = np.random.default_rng(42)
     groups = {

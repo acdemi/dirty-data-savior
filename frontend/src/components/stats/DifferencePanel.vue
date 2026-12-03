@@ -163,7 +163,7 @@ import { computed, ref, watch } from 'vue'
 import { runDifferenceAnalysis } from '../../api/client.js'
 import StatsTable from './StatsTable.vue'
 import StatsChartCard from './StatsChartCard.vue'
-import { fmtNum, fmtP, fmtPercent, pValueClass, significanceText, sigClass } from './shared/statsFormat.js'
+import { fmtNum, fmtP, fmtPercent, pValueClass, significanceText, sigClass, sigText } from './shared/statsFormat.js'
 
 const props = defineProps({
   fileId: { type: String, required: true },
@@ -292,7 +292,7 @@ const tableColumns = [
   { key: 'median', label: 'Median', format: (row) => fmtNum(row.median, 3) },
   { key: 'p_value', label: 'p 值（vs 对照）', format: (row) => (row.p_value === null || row.p_value === undefined ? '—' : fmtP(row.p_value)) },
   { key: 'p_adj', label: 'p_adj（FDR）', format: (row) => (row.p_adj === null || row.p_adj === undefined ? '—' : fmtP(row.p_adj)) },
-  { key: 'sig_label', label: '显著性', align: 'center', format: (row) => row.sig_label || '—' },
+  { key: 'sig_label', label: '显著性', align: 'center', format: (row) => sigText(row.sig_label) || '—' },
   { key: 'letters', label: 'Tukey 字母', align: 'center', format: (row) => row.letters || '—' },
 ]
 
@@ -314,7 +314,7 @@ const barSubtitle = computed(() => {
 function labelForRow(row) {
   if (labelMode.value === 'letter') return row.letters || ''
   if (!result.value?.control_group) return ''
-  const label = row.sig_label || ''
+  const label = sigText(row.sig_label)
   return label === 'ns' ? 'ns' : label
 }
 
@@ -328,7 +328,8 @@ const barOption = computed(() => {
       formatter: (items) => {
         const idx = items[0].dataIndex
         const row = list[idx]
-        return `${row.group}<br/>n = ${row.n ?? '—'}<br/>Mean = ${fmtNum(row.mean, 4)}<br/>SD = ${fmtNum(row.sd, 4)}<br/>Median = ${fmtNum(row.median, 4)}${row.sig_label ? `<br/>显著性: ${row.sig_label}` : ''}${row.letters ? `<br/>字母: ${row.letters}` : ''}`
+        const significance = sigText(row.sig_label)
+        return `${row.group}<br/>n = ${row.n ?? '—'}<br/>Mean = ${fmtNum(row.mean, 4)}<br/>SD = ${fmtNum(row.sd, 4)}<br/>Median = ${fmtNum(row.median, 4)}${significance ? `<br/>显著性: ${significance}` : ''}${row.letters ? `<br/>字母: ${row.letters}` : ''}`
       },
     },
     grid: { left: 64, right: 32, top: 40, bottom: 72 },

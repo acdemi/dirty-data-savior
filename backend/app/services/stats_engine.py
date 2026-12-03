@@ -105,9 +105,9 @@ def _safe_float(value: Any, digits: int = 4) -> Optional[float]:
 
 
 def _sig_label(p_value: Optional[float]) -> str:
-    """P 值 -> 显著性星号。"""
+    """P 值 -> 显著性星号；无法计算时用 \"-\" 与不显著区分。"""
     if p_value is None or not math.isfinite(float(p_value)):
-        return "ns"
+        return "-"
     if p_value < 0.001:
         return "***"
     if p_value < 0.01:
@@ -1150,7 +1150,7 @@ def run_difference(req: DifferenceRequest) -> Dict[str, Any]:
                         "statistic": statistic,
                         "p_value": _safe_float(raw_p, 6),
                         "p_adj": None,
-                        "sig_label": "ns",
+                        "sig_label": "-",
                     }
                 )
                 raw_p_values.append(raw_p)
@@ -1171,6 +1171,20 @@ def run_difference(req: DifferenceRequest) -> Dict[str, Any]:
                 except Exception as exc:
                     notices.append("FDR-BH 多重比较校正失败：" + str(exc))
 
+            unexecuted_indices = [
+                index
+                for index, value in enumerate(raw_p_values)
+                if value is None
+            ]
+            for index in unexecuted_indices:
+                notices.append(
+                    "组 '"
+                    + comparisons[index]["group"]
+                    + "' 与对照组 '"
+                    + control_name
+                    + "' 的检验未执行，p 值与校正 p 值已置空。"
+                )
+
             for index, comparison in enumerate(comparisons):
                 p_adj = adjusted[index]
                 comparison["p_adj"] = _safe_float(p_adj, 6)
@@ -1178,9 +1192,18 @@ def run_difference(req: DifferenceRequest) -> Dict[str, Any]:
 
             result["posthoc"]["method"] = method_name
             result["posthoc"]["comparisons"] = comparisons
-            result["posthoc"]["note"] = (
-                "共执行 " + str(len(comparisons)) + " 次与对照组的比较，P 值经 Benjamini-Hochberg FDR 校正。"
+            posthoc_note = (
+                "共执行 "
+                + str(len(valid_indices))
+                + " 次与对照组的比较，P 值经 Benjamini-Hochberg FDR 校正。"
             )
+            if unexecuted_indices:
+                posthoc_note += (
+                    "另有 "
+                    + str(len(unexecuted_indices))
+                    + " 个比较因样本量不足或检验失败而未执行。"
+                )
+            result["posthoc"]["note"] = posthoc_note
 
         result["cld"] = _run_tukey_cld(group_names, group_values, alpha=ALPHA)
     except HTTPException:

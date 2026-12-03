@@ -180,14 +180,16 @@ def compute_descriptive_stats(
 
 def _safe_pearson_corr_matrix(
     df_num: pd.DataFrame, cols: List[str]
-) -> Tuple[List[List[Optional[float]]], List[List[Any]]]:
+) -> Tuple[List[List[Optional[float]]], List[List[Any]], List[str]]:
     """
     零方差与低样本防崩的 Pearson 相关系数矩阵计算：
-    对每对列先检查有效配对样本量 >= 2 且各自标准差 > 0；否则相关系数安全设为 0.0。
+    对每对列先检查有效配对样本量 >= 3 且各自标准差 > 0；
+    无法估计时返回 null，并记录原因供 API warnings 使用。
     """
     n = len(cols)
     raw_matrix: List[List[Optional[float]]] = []
     matrix_points: List[List[Any]] = []
+    warnings_out: List[str] = []
 
     for i in range(n):
         row_vals: List[Optional[float]] = []
@@ -196,25 +198,39 @@ def _safe_pearson_corr_matrix(
                 val = 1.0
             else:
                 pair_df = df_num[[cols[i], cols[j]]].dropna()
-                if len(pair_df) < 2:
-                    val = 0.0
+                if len(pair_df) < 3:
+                    val = None
+                    warnings_out.append(
+                        f"指标对 '{cols[i]}' - '{cols[j]}' 有效配对样本不足 3，相关系数无法计算。"
+                    )
                 else:
                     s1 = pair_df[cols[i]].to_numpy(dtype=float)
                     s2 = pair_df[cols[j]].to_numpy(dtype=float)
                     if np.std(s1) == 0 or np.std(s2) == 0:
-                        val = 0.0
+                        val = None
+                        warnings_out.append(
+                            f"指标对 '{cols[i]}' - '{cols[j]}' 存在零方差指标，相关系数无法计算。"
+                        )
                     else:
-                        with warnings.catch_warnings():
-                            warnings.simplefilter("ignore")
-                            r_res, _ = stats.pearsonr(s1, s2)
-                        val = _safe_float(r_res, 3)
+                        try:
+                            with warnings.catch_warnings():
+                                warnings.simplefilter("ignore")
+                                r_res, _ = stats.pearsonr(s1, s2)
+                            val = _safe_float(r_res, 3)
+                        except Exception as exc:
+                            val = None
+                            warnings_out.append(
+                                f"指标对 '{cols[i]}' - '{cols[j]}' 计算失败：{exc}"
+                            )
                         if val is None:
-                            val = 0.0
+                            warnings_out.append(
+                                f"指标对 '{cols[i]}' - '{cols[j]}' 未得到有限相关系数，已置空。"
+                            )
             row_vals.append(val)
             matrix_points.append([j, i, val])
         raw_matrix.append(row_vals)
 
-    return raw_matrix, matrix_points
+    return raw_matrix, matrix_points, warnings_out
 
 
 def run_group_significance_tests(
@@ -297,6 +313,7 @@ def build_charts_data(
     df: pd.DataFrame,
     classification: ColumnTypesClassification,
     parsed_dt_map: Dict[str, pd.Series],
+    warnings_out: Optional[List[str]] = None,
 ) -> List[ChartItem]:
     """
     默认一键分析（兼容旧接口 GET /api/analyze/{file_id}）生成最多 4 类图表数据。
@@ -310,7 +327,11 @@ def build_charts_data(
     if len(numeric_cols) >= 2:
         corr_cols = numeric_cols[:12]
         num_df = df[corr_cols].apply(pd.to_numeric, errors="coerce")
-        raw_matrix, matrix_points = _safe_pearson_corr_matrix(num_df, corr_cols)
+        raw_matrix, matrix_points, correlation_warnings = _safe_pearson_corr_matrix(
+            num_df, corr_cols
+        )
+        if warnings_out is not None:
+            warnings_out.extend(correlation_warnings)
 
         charts.append(
             ChartItem(
@@ -478,7 +499,13 @@ def run_analysis_pipeline(file_id: str) -> AnalyzeResponse:
     stat_tests = run_group_significance_tests(
         df, classification.categorical, classification.numeric
     )
-    charts = build_charts_data(df, classification, parsed_dt_map)
+    analysis_warnings: List[str] = []
+    charts = build_charts_data(
+        df,
+        classification,
+        parsed_dt_map,
+        warnings_out=analysis_warnings,
+    )
 
     return AnalyzeResponse(
         file_id=file_id,
@@ -488,6 +515,7 @@ def run_analysis_pipeline(file_id: str) -> AnalyzeResponse:
         descriptive_stats=descriptive_stats,
         stat_tests=stat_tests,
         charts=charts,
+        warnings=analysis_warnings,
     )
 
 
@@ -782,7 +810,9 @@ def run_custom_analysis_pipeline(req: CustomAnalyzeRequest) -> CustomAnalyzeResp
         elif c_type == "correlation_heatmap":
             if len(valid_metrics) >= 2:
                 num_df = sub_df[valid_metrics].apply(pd.to_numeric, errors="coerce")
-                raw_matrix, matrix_points = _safe_pearson_corr_matrix(num_df, valid_metrics)
+                raw_matrix, matrix_points, _ = _safe_pearson_corr_matrix(
+                    num_df, valid_metrics
+                )
 
                 charts.append(
                     ChartItem(
