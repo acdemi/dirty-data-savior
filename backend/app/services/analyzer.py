@@ -160,7 +160,7 @@ def compute_descriptive_stats(
             continue
 
         q1, median, q3 = np.percentile(valid, [25, 50, 75])
-        std_val = float(valid.std(ddof=1)) if cnt > 1 else 0.0
+        std_val = float(valid.std(ddof=1)) if cnt > 1 else None
 
         results.append(
             DescriptiveStatItem(
@@ -454,8 +454,14 @@ def build_charts_data(
                         ses.append(None)
                     else:
                         means.append(_safe_float(valid_vals.mean()))
-                        std_v = float(valid_vals.std(ddof=1)) if n_cnt > 1 else 0.0
-                        se_v = std_v / np.sqrt(n_cnt) if n_cnt > 1 else 0.0
+                        std_v = (
+                            float(valid_vals.std(ddof=1)) if n_cnt > 1 else None
+                        )
+                        se_v = (
+                            std_v / np.sqrt(n_cnt)
+                            if std_v is not None
+                            else None
+                        )
                         stds.append(_safe_float(std_v))
                         ses.append(_safe_float(se_v))
                 bar_series.append(
@@ -614,8 +620,10 @@ def run_custom_analysis_pipeline(req: CustomAnalyzeRequest) -> CustomAnalyzeResp
             else:
                 q1_raw, med_raw, q3_raw = np.percentile(vals, [25, 50, 75])
                 mean_v = _safe_float(np.mean(vals))
-                sd_raw = float(np.std(vals, ddof=1)) if n_cnt > 1 else 0.0
-                se_raw = sd_raw / np.sqrt(n_cnt) if n_cnt > 1 else 0.0
+                sd_raw = float(np.std(vals, ddof=1)) if n_cnt > 1 else None
+                se_raw = (
+                    sd_raw / np.sqrt(n_cnt) if sd_raw is not None else None
+                )
                 sd_v = _safe_float(sd_raw)
                 se_v = _safe_float(se_raw)
                 med_v = _safe_float(med_raw)

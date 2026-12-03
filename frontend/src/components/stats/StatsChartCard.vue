@@ -62,6 +62,7 @@ const collapsed = ref(!props.defaultOpen)
 const hasData = computed(() => Boolean(props.option))
 
 let chart = null
+let resizeObserver = null
 
 const BASE_TOOLBOX = {
   right: 4,
@@ -117,9 +118,22 @@ function resize() {
   chart.resize()
 }
 
-function exportPng() {
+function nextFrame() {
+  return new Promise((resolve) => requestAnimationFrame(() => resolve()))
+}
+
+async function exportPng() {
+  if (!props.option) return
+  if (collapsed.value) {
+    collapsed.value = false
+  }
+  await nextTick()
+  renderChart()
   const instance = chart || ensureChart()
-  if (!instance || !props.option) return
+  if (!instance) return
+  await nextFrame()
+  instance.resize()
+  await nextFrame()
   const dataUrl = instance.getDataURL({
     type: 'png',
     pixelRatio: 3,
@@ -161,6 +175,10 @@ watch(
 
 onMounted(() => {
   window.addEventListener('resize', resize)
+  if (typeof ResizeObserver !== 'undefined' && domRef.value?.parentElement) {
+    resizeObserver = new ResizeObserver(() => resize())
+    resizeObserver.observe(domRef.value.parentElement)
+  }
   nextTick(() => {
     renderChart()
     requestAnimationFrame(() => resize())
@@ -169,6 +187,10 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('resize', resize)
+  if (resizeObserver) {
+    resizeObserver.disconnect()
+    resizeObserver = null
+  }
   if (chart) {
     chart.dispose()
     chart = null
