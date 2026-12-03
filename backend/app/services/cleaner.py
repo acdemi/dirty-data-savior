@@ -6,10 +6,10 @@ import numpy as np
 import pandas as pd
 from fastapi import HTTPException
 
+from app.core.config import get_tmp_dir
 from app.schemas.data import CleanRequest, CleanResponse
 from app.services.profiler import (
     ALLOWED_EXTENSIONS,
-    TMP_DIR,
     read_dataframe,
     sanitize_preview_records,
 )
@@ -50,8 +50,9 @@ def find_raw_file(file_id: str) -> Path:
     根据 file_id 查找原始暂存文件（严格区分原始文件与 _parsed.csv / _cleaned.csv）
     """
     safe_id = Path(file_id).name
+    tmp_dir = get_tmp_dir()
     for ext in ALLOWED_EXTENSIONS:
-        candidate = TMP_DIR / f"{safe_id}{ext}"
+        candidate = tmp_dir / f"{safe_id}{ext}"
         if candidate.exists() and candidate.is_file():
             return candidate
     raise HTTPException(
@@ -67,7 +68,7 @@ def load_parsed_or_raw_dataframe(file_id: str) -> pd.DataFrame:
     严禁覆盖原始文件和 _parsed.csv，确保用户可以无限次重新调整策略清洗。
     """
     safe_id = Path(file_id).name
-    parsed_path = TMP_DIR / f"{safe_id}_parsed.csv"
+    parsed_path = get_tmp_dir() / f"{safe_id}_parsed.csv"
     if parsed_path.exists() and parsed_path.is_file():
         df = pd.read_csv(parsed_path, encoding="utf-8-sig")
         return df
@@ -85,7 +86,7 @@ def get_cleaned_file_path(file_id: str) -> Path:
     获取清洗后导出的 CSV 文件路径
     """
     safe_id = Path(file_id).name
-    path = TMP_DIR / f"{safe_id}_cleaned.csv"
+    path = get_tmp_dir() / f"{safe_id}_cleaned.csv"
     if not path.exists() or not path.is_file():
         raise HTTPException(
             status_code=404,
@@ -642,7 +643,7 @@ def run_cleaning_pipeline(req: CleanRequest) -> CleanResponse:
     after_stats = compute_dataset_stats(df)
 
     safe_id = Path(req.file_id).name
-    cleaned_path = TMP_DIR / f"{safe_id}_cleaned.csv"
+    cleaned_path = get_tmp_dir() / f"{safe_id}_cleaned.csv"
     df.to_csv(cleaned_path, index=False, encoding="utf-8-sig")
 
     preview_records = sanitize_preview_records(df.head(10))

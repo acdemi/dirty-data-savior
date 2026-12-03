@@ -6,15 +6,15 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core import config
 from app.main import app
-from app.services import analyzer, cleaner, profiler, stats_engine
 
 
 @pytest.fixture(autouse=True)
 def isolated_tmp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """将所有使用模块级 TMP_DIR 的服务统一隔离到 pytest 临时目录。"""
-    for module in (profiler, cleaner, stats_engine, analyzer):
-        monkeypatch.setattr(module, "TMP_DIR", tmp_path)
+    """通过集中配置把所有服务的临时目录统一隔离到 pytest 临时目录。"""
+    monkeypatch.setenv("TMP_DIR", str(tmp_path))
+    monkeypatch.setattr(config, "ENV_PATH", tmp_path / "missing.env")
     tmp_path.mkdir(parents=True, exist_ok=True)
     return tmp_path
 
@@ -51,7 +51,7 @@ def make_csv() -> Callable[[pd.DataFrame, str], bytes]:
 
 @pytest.fixture
 def register_df(isolated_tmp: Path) -> Callable[[pd.DataFrame], str]:
-    """把合成数据写入隔离 TMP_DIR，并返回供统计引擎读取的 file_id。"""
+    """把合成数据写入隔离临时目录，并返回供统计引擎读取的内部 ID。"""
 
     def _register(df: pd.DataFrame) -> str:
         file_id = "stats_" + uuid.uuid4().hex

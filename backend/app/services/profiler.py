@@ -11,12 +11,11 @@ import openpyxl
 import pandas as pd
 from fastapi import HTTPException, UploadFile
 
+from app.core.config import get_settings, get_tmp_dir
 from app.schemas.data import ColumnInfo, DataProfileResponse, SuggestedRoleType
 
-# 本地临时文件存储目录：backend/tmp/
+# 项目后端根目录
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
-TMP_DIR = BASE_DIR / "tmp"
-TMP_DIR.mkdir(parents=True, exist_ok=True)
 
 # 内置示例脏数据目录：backend/sample_data/
 SAMPLE_DIR = BASE_DIR / "sample_data"
@@ -480,11 +479,12 @@ def _build_profile_from_bytes(
             df[col] = df[col].round(6)
 
     # 覆盖写入 tmp/{file_id}_parsed.csv 作为后续清洗和分析的干净基准
-    parsed_path = TMP_DIR / f"{file_id}_parsed.csv"
+    tmp_dir = get_tmp_dir()
+    parsed_path = tmp_dir / f"{file_id}_parsed.csv"
     df.to_csv(parsed_path, index=False, encoding="utf-8-sig")
 
     # 如果切换了 Sheet，移除旧的 _cleaned.csv 避免分析阶段读到旧 Sheet 的清洗结果
-    old_cleaned = TMP_DIR / f"{file_id}_cleaned.csv"
+    old_cleaned = tmp_dir / f"{file_id}_cleaned.csv"
     if old_cleaned.exists():
         old_cleaned.unlink(missing_ok=True)
 
@@ -557,13 +557,19 @@ def profile_raw_bytes(
 
     if not raw_bytes:
         raise HTTPException(status_code=400, detail="文件内容为空。")
+    if len(raw_bytes) > get_settings().max_upload_bytes:
+        raise HTTPException(
+            status_code=413,
+            detail=f"文件大小超过上传上限 {get_settings().max_upload_mb:g} MB。",
+        )
 
     file_id = uuid.uuid4().hex
-    saved_path = TMP_DIR / f"{file_id}{ext}"
+    tmp_dir = get_tmp_dir()
+    saved_path = tmp_dir / f"{file_id}{ext}"
     saved_path.write_bytes(raw_bytes)
 
     # 保存原始文件名元数据以便 switch-sheet 时恢复文件名
-    meta_path = TMP_DIR / f"{file_id}.meta"
+    meta_path = tmp_dir / f"{file_id}.meta"
     meta_path.write_text(filename, encoding="utf-8")
 
     return _build_profile_from_bytes(
@@ -578,7 +584,21 @@ async def save_and_profile_file(
     保存上传的文件到 tmp/ 目录并执行全量数据体检。
     """
     filename = upload_file.filename or "unnamed.csv"
-    raw_bytes = await upload_file.read()
+    max_bytes = get_settings().max_upload_bytes
+    buffer = bytearray()
+    total = 0
+    while chunk := await upload_file.read(1024 * 1024):
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=(
+                    "文件大小超过上传上限 "
+                    f"{get_settings().max_upload_mb:g} MB。"
+                ),
+            )
+        buffer.extend(chunk)
+    raw_bytes = bytes(buffer)
     return profile_raw_bytes(raw_bytes, filename, sheet_name=sheet_name)
 
 
@@ -587,14 +607,15 @@ def switch_excel_sheet(file_id: str, sheet_name: str) -> DataProfileResponse:
     切换已上传 Excel 文件的工作表 (Sheet)，重新解析并覆盖 tmp/{file_id}_parsed.csv。
     """
     safe_id = Path(file_id).name
-    xlsx_path = TMP_DIR / f"{safe_id}.xlsx"
+    tmp_dir = get_tmp_dir()
+    xlsx_path = tmp_dir / f"{safe_id}.xlsx"
     if not xlsx_path.exists() or not xlsx_path.is_file():
         raise HTTPException(
             status_code=404,
             detail=f"未找到 file_id 为 '{file_id}' 的 Excel 原始文件，无法切换 Sheet。",
         )
 
-    meta_path = TMP_DIR / f"{safe_id}.meta"
+    meta_path = tmp_dir / f"{safe_id}.meta"
     filename = (
         meta_path.read_text(encoding="utf-8").strip()
         if meta_path.exists()
