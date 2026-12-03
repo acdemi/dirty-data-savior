@@ -1,4 +1,5 @@
 import asyncio
+import html
 import json
 from pathlib import Path
 from typing import Any, AsyncGenerator, Dict, List, Optional
@@ -265,6 +266,22 @@ def _fmt_num(value: Any, digits: int = 4) -> str:
     return f"{rounded:.{digits}f}"
 
 
+def _escape_md_inline(value: Any) -> str:
+    """
+    将用户可控值安全地嵌入规则报告的单行 Markdown 文本。
+
+    先做 HTML 实体转义，再处理可能破坏 inline code 或表格结构的字符。
+    ``:`` 和 ``=`` 也转为实体，避免 ``javascript:`` 或 ``onerror=`` 以原样
+    威胁载荷出现在最终 Markdown 中；浏览器显示效果保持不变。
+    """
+    text = "" if value is None else str(value)
+    text = html.escape(text, quote=True)
+    text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>")
+    text = text.replace("`", "&#96;").replace("|", "&#124;")
+    text = text.replace(":", "&#58;").replace("=", "&#61;")
+    return text
+
+
 def _p_value_below_alpha(value: Any, alpha: float = 0.05) -> bool:
     """仅将可解析且严格小于显著性水平的 P 值归入显著结果。"""
     try:
@@ -440,7 +457,7 @@ def _build_fallback_markdown(summary: Dict[str, Any], reason_tag: str = "演示�
     """
     无 API Key 或规则兜底模式下，严格基于传入的统计摘要 JSON 动态拼装一份结构化 Markdown 报告。
     """
-    filename = summary.get("filename", "未命名文件")
+    filename = _escape_md_inline(summary.get("filename", "未命名文件"))
     rows = summary.get("analyzed_rows", 0)
     col_types = summary.get("column_types") or {}
     num_cols = col_types.get("numeric") or []
@@ -484,20 +501,20 @@ def _build_fallback_markdown(summary: Dict[str, Any], reason_tag: str = "演示�
         )
 
     lines.append(
-        f"- **字段语义结构**：共识别出数值分析列 **{len(num_cols)}** 个（{', '.join(f'`{c}`' for c in num_cols) or '无'}）、时间序列列 **{len(dt_cols)}** 个（{', '.join(f'`{c}`' for c in dt_cols) or '无'}）、分组类别列 **{len(cat_cols)}** 个（{', '.join(f'`{c}`' for c in cat_cols) or '无'}），并自动剔除了 **{len(id_cols)}** 个自增/主键列（{', '.join(f'`{c}`' for c in id_cols) or '无'}）。"
+        f"- **字段语义结构**：共识别出数值分析列 **{len(num_cols)}** 个（{', '.join(f'`{_escape_md_inline(c)}`' for c in num_cols) or '无'}）、时间序列列 **{len(dt_cols)}** 个（{', '.join(f'`{_escape_md_inline(c)}`' for c in dt_cols) or '无'}）、分组类别列 **{len(cat_cols)}** 个（{', '.join(f'`{_escape_md_inline(c)}`' for c in cat_cols) or '无'}），并自动剔除了 **{len(id_cols)}** 个自增/主键列（{', '.join(f'`{_escape_md_inline(c)}`' for c in id_cols) or '无'}）。"
     )
 
     if clean_logs:
         lines.append("- **清洗执行审计摘要**：")
         for log_item in clean_logs:
-            lines.append(f"  - {log_item}")
+            lines.append(f"  - {_escape_md_inline(log_item)}")
 
     lines.extend(["", "## 二、核心统计发现", ""])
 
     if desc_list:
         lines.append("### 1. 数值指标分布特征")
         for d in desc_list:
-            col = d.get("column")
+            col = _escape_md_inline(d.get("column"))
             mean_v, med_v, std_v = d.get("mean"), d.get("median"), d.get("std")
             min_v, max_v = d.get("min"), d.get("max")
             q1_v, q3_v = d.get("q1"), d.get("q3")
@@ -511,8 +528,10 @@ def _build_fallback_markdown(summary: Dict[str, Any], reason_tag: str = "演示�
     lines.append("### 2. 强相关特征耦合分析（$|r| > 0.5$）")
     if strong_corrs:
         for sc in strong_corrs:
+            field_a = _escape_md_inline(sc.get("field_a"))
+            field_b = _escape_md_inline(sc.get("field_b"))
             lines.append(
-                f"- **`{sc['field_a']}` × `{sc['field_b']}`**：Pearson 相关系数 $r = {sc['pearson_r']}$（**{sc['relation']}**），提示两个指标之间存在显著的线性协同演化趋势。"
+                f"- **`{field_a}` × `{field_b}`**：Pearson 相关系数 $r = {sc['pearson_r']}$（**{sc['relation']}**），提示两个指标之间存在显著的线性协同演化趋势。"
             )
     else:
         lines.append("- 数值特征间未检出 $|r| > 0.5$ 的强线性相关字段对，各指标线性独立性较高。")
@@ -521,8 +540,11 @@ def _build_fallback_markdown(summary: Dict[str, Any], reason_tag: str = "演示�
     lines.append("### 3. 分组假设检验结论（显著性水平 $\\alpha = 0.05$）")
     if sig_tests:
         for st in sig_tests:
+            group_col = _escape_md_inline(st.get("group_col"))
+            target_col = _escape_md_inline(st.get("target_col"))
+            method = _escape_md_inline(st.get("method"))
             lines.append(
-                f"- ★ **显著差异**：按 **`{st['group_col']}`**（{st['group_count']} 组）对 **`{st['target_col']}`** 进行 `{st['method']}`，统计量 = **{st['statistic']}**，$p = {st['p_value']} < 0.05$，表明不同分组下的指标均值/分布存在显著统计学差异。"
+                f"- ★ **显著差异**：按 **`{group_col}`**（{st['group_count']} 组）对 **`{target_col}`** 进行 `{method}`，统计量 = **{st['statistic']}**，$p = {st['p_value']} < 0.05$，表明不同分组下的指标均值/分布存在显著统计学差异。"
             )
     elif other_tests:
         lines.append(
@@ -538,12 +560,14 @@ def _build_fallback_markdown(summary: Dict[str, Any], reason_tag: str = "演示�
 
         regression = deep.get("regression") or {}
         if regression:
-            target = regression.get("target_y")
+            target = _escape_md_inline(regression.get("target_y"))
             feats = regression.get("feature_xs") or []
-            feat_text = ", ".join(f"`{f}`" for f in feats) or "无"
+            feat_text = (
+                ", ".join(f"`{_escape_md_inline(f)}`" for f in feats) or "无"
+            )
             if regression.get("error_detail"):
                 lines.append(
-                    f"- **回归建模未完成**：以 **`{target}`** 为因变量、{feat_text} 为自变量的 OLS 回归被安全拦截 —— {regression['error_detail']}"
+                    f"- **回归建模未完成**：以 **`{target}`** 为因变量、{feat_text} 为自变量的 OLS 回归被安全拦截 —— {_escape_md_inline(regression['error_detail'])}"
                 )
             else:
                 lines.append(
@@ -554,13 +578,19 @@ def _build_fallback_markdown(summary: Dict[str, Any], reason_tag: str = "演示�
                 quadratic = univariate.get("quadratic") or {}
                 if linear and quadratic:
                     better = "二次多项式" if (quadratic.get("r2") or 0) > (linear.get("r2") or 0) else "一元线性"
+                    univariate_x = _escape_md_inline(univariate.get("x"))
+                    linear_formula = _escape_md_inline(linear.get("formula"))
+                    quadratic_formula = _escape_md_inline(quadratic.get("formula"))
                     lines.append(
-                        f"- **一元拟合形态对比（`{univariate.get('x')}`）**：线性模型 $\\hat{{y}} = {linear.get('formula')}$（$R^2 = {_fmt_num(linear.get('r2'))}$，RMSE = {_fmt_num(linear.get('rmse'))}）vs 二次模型 $\\hat{{y}} = {quadratic.get('formula')}$（$R^2 = {_fmt_num(quadratic.get('r2'))}$，RMSE = {_fmt_num(quadratic.get('rmse'))}），当前 **{better}** 拟合更优。"
+                        f"- **一元拟合形态对比（`{univariate_x}`）**：线性模型 $\\hat{{y}} = {linear_formula}$（$R^2 = {_fmt_num(linear.get('r2'))}$，RMSE = {_fmt_num(linear.get('rmse'))}）vs 二次模型 $\\hat{{y}} = {quadratic_formula}$（$R^2 = {_fmt_num(quadratic.get('r2'))}$，RMSE = {_fmt_num(quadratic.get('rmse'))}），当前 **{better}** 拟合更优。"
                     )
                 coefs = regression.get("coefficients") or []
                 risky = [c for c in coefs if c.get("collinearity_warning")]
                 if risky:
-                    detail = "、".join(f"`{c['variable']}`(VIF={_fmt_num(c.get('vif'), 2)})" for c in risky)
+                    detail = "、".join(
+                        f"`{_escape_md_inline(c.get('variable'))}`(VIF={_fmt_num(c.get('vif'), 2)})"
+                        for c in risky
+                    )
                     lines.append(
                         f"- ⚠️ **多重共线性预警**：{detail} 的 VIF 已超过 10 的经验阈值，系数估计不稳定且符号可能反转，建议剔除冗余自变量、做差分或改用 PCA 降维后再建模。"
                     )
@@ -575,14 +605,15 @@ def _build_fallback_markdown(summary: Dict[str, Any], reason_tag: str = "演示�
                     ]
                     if sig_coefs:
                         detail = "、".join(
-                            f"`{c['variable']}`($\\beta = {_fmt_num(c.get('coef'))}$，$p = {_fmt_num(c.get('p_value'), 6)}$)"
+                            f"`{_escape_md_inline(c.get('variable'))}`($\\beta = {_fmt_num(c.get('coef'))}$，$p = {_fmt_num(c.get('p_value'), 6)}$)"
                             for c in sig_coefs
                         )
                         lines.append(f"- **显著自变量**：{detail} 在 0.05 水平下对因变量有统计显著影响。")
                 importances = regression.get("feature_importances") or []
                 if importances:
                     detail = "、".join(
-                        f"`{item.get('variable')}` {_fmt_num(item.get('importance'), 2)}%" for item in importances
+                        f"`{_escape_md_inline(item.get('variable'))}` {_fmt_num(item.get('importance'), 2)}%"
+                        for item in importances
                     )
                     lines.append(f"- **随机森林特征重要性**：{detail}（基于 50 棵决策树的重要性归一化结果，用于衡量非线性贡献）。")
 
@@ -591,51 +622,61 @@ def _build_fallback_markdown(summary: Dict[str, Any], reason_tag: str = "演示�
             anova = difference.get("anova") or {}
             kruskal = difference.get("kruskal") or {}
             assumptions = difference.get("assumptions") or {}
-            group_col = difference.get("group_col")
-            metric = difference.get("metric")
+            group_col = _escape_md_inline(difference.get("group_col"))
+            metric = _escape_md_inline(difference.get("metric"))
             if difference.get("error_detail"):
                 lines.append(
-                    f"- **组间差异分析未完成**：按 `{group_col}` 分组的 `{metric}` 比较被安全拦截 —— {difference['error_detail']}"
+                    f"- **组间差异分析未完成**：按 `{group_col}` 分组的 `{metric}` 比较被安全拦截 —— {_escape_md_inline(difference['error_detail'])}"
                 )
             else:
                 lines.append(
                     f"- **组间差异（`{metric}` 按 `{group_col}` 分组，$N={difference.get('rows')}$）**：单因素 ANOVA $F = {_fmt_num(anova.get('f_stat'), 3)}$、$p = {_fmt_num(anova.get('p_value'), 6)}$，效应量 $\\eta^2 = {_fmt_num(anova.get('eta_squared'))}$（即分组维度解释了 {_fmt_pct(anova.get('eta_squared'), 1)} 的指标变异）；非参数 Kruskal-Wallis $H = {_fmt_num(kruskal.get('h_stat'), 3)}$、$p = {_fmt_num(kruskal.get('p_value'), 6)}$。"
                 )
                 lines.append(
-                    f"- **前提假设体检**：Shapiro-Wilk 正态性检验{'全部通过' if assumptions.get('all_normal') else '存在不通过的分组'}；Levene 方差齐性 $stat = {_fmt_num(assumptions.get('levene_stat'), 3)}$、$p = {_fmt_num(assumptions.get('levene_p_value'), 6)}$（{'方差齐' if assumptions.get('is_homogeneous') else '方差不齐'}）。{assumptions.get('recommendation') or ''}"
+                    f"- **前提假设体检**：Shapiro-Wilk 正态性检验{'全部通过' if assumptions.get('all_normal') else '存在不通过的分组'}；Levene 方差齐性 $stat = {_fmt_num(assumptions.get('levene_stat'), 3)}$、$p = {_fmt_num(assumptions.get('levene_p_value'), 6)}$（{'方差齐' if assumptions.get('is_homogeneous') else '方差不齐'}）。{_escape_md_inline(assumptions.get('recommendation') or '')}"
                 )
                 posthoc = difference.get("posthoc") or {}
                 comparisons = posthoc.get("comparisons") or []
                 if comparisons:
                     if difference.get("control_group"):
+                        control_group = _escape_md_inline(difference.get("control_group"))
                         lines.append(
-                            f"- **事后两两比较（{posthoc.get('method')}，FDR-BH 校正，对照组 `{difference.get('control_group')}`）**："
+                            f"- **事后两两比较（{_escape_md_inline(posthoc.get('method'))}，FDR-BH 校正，对照组 `{control_group}`）**："
                         )
                     else:
-                        lines.append(f"- **事后两两比较（{posthoc.get('method')}，FDR-BH 校正）**：")
+                        lines.append(
+                            f"- **事后两两比较（{_escape_md_inline(posthoc.get('method'))}，FDR-BH 校正）**："
+                        )
                     for item in comparisons:
                         lines.append(
-                            f"  - `{item.get('group')}`：均值 {_fmt_num(item.get('mean'))} ± {_fmt_num(item.get('sd'))}，校正后 $p = {_fmt_num(item.get('p_adj'), 6)}$，显著性标记 **{item.get('sig_label')}**"
+                            f"  - `{_escape_md_inline(item.get('group'))}`：均值 {_fmt_num(item.get('mean'))} ± {_fmt_num(item.get('sd'))}，校正后 $p = {_fmt_num(item.get('p_adj'), 6)}$，显著性标记 **{_escape_md_inline(item.get('sig_label'))}**"
                         )
                 cld = difference.get("cld") or {}
                 letters = cld.get("letters") or []
                 if cld.get("available") and letters:
-                    detail = "、".join(f"`{item.get('group')}`[{item.get('letters')}]" for item in letters)
+                    detail = "、".join(
+                        f"`{_escape_md_inline(item.get('group'))}`[{_escape_md_inline(item.get('letters'))}]"
+                        for item in letters
+                    )
                     lines.append(f"- **Tukey HSD 紧凑字母标记（共享字母即差异不显著）**：{detail}")
                 elif cld.get("note"):
-                    lines.append(f"- **Tukey HSD 字母标记不可用**：{cld.get('note')}")
+                    lines.append(
+                        f"- **Tukey HSD 字母标记不可用**：{_escape_md_inline(cld.get('note'))}"
+                    )
 
         correlation = deep.get("correlation") or {}
         if correlation:
             pairs = correlation.get("top_pairs") or []
-            method = correlation.get("method")
+            method = _escape_md_inline(correlation.get("method"))
             if correlation.get("error_detail"):
-                lines.append(f"- **相关性分析未完成**：{correlation['error_detail']}")
+                lines.append(
+                    f"- **相关性分析未完成**：{_escape_md_inline(correlation['error_detail'])}"
+                )
             elif pairs:
                 lines.append(f"- **{method} 相关性 Top 结果（$|r|$ 降序）**：")
                 for item in pairs[:5]:
                     lines.append(
-                        f"  - `{item.get('var1')}` × `{item.get('var2')}`：$r = {_fmt_num(item.get('r'))}$，$r^2 = {_fmt_num(item.get('r2'))}$（可解释 {_fmt_pct(item.get('r2'), 1)} 的共同变异），$p = {_fmt_num(item.get('p_value'), 6)}$ {item.get('sig_label') or ''}"
+                        f"  - `{_escape_md_inline(item.get('var1'))}` × `{_escape_md_inline(item.get('var2'))}`：$r = {_fmt_num(item.get('r'))}$，$r^2 = {_fmt_num(item.get('r2'))}$（可解释 {_fmt_pct(item.get('r2'), 1)} 的共同变异），$p = {_fmt_num(item.get('p_value'), 6)}$ {_escape_md_inline(item.get('sig_label') or '')}"
                     )
             else:
                 lines.append(f"- **{method} 相关性分析**：所选指标间未检出可报告的显著相关对。")
@@ -644,10 +685,12 @@ def _build_fallback_markdown(summary: Dict[str, Any], reason_tag: str = "演示�
         if pca:
             components = pca.get("components") or []
             if pca.get("error_detail"):
-                lines.append(f"- **PCA 降维未完成**：{pca['error_detail']}")
+                lines.append(
+                    f"- **PCA 降维未完成**：{_escape_md_inline(pca['error_detail'])}"
+                )
             elif components:
                 summary_text = "、".join(
-                    f"`{item.get('component')}` 解释 {_fmt_pct(item.get('explained_variance_ratio'), 2)}"
+                    f"`{_escape_md_inline(item.get('component'))}` 解释 {_fmt_pct(item.get('explained_variance_ratio'), 2)}"
                     for item in components[:3]
                 )
                 head = components[0]
@@ -656,7 +699,7 @@ def _build_fallback_markdown(summary: Dict[str, Any], reason_tag: str = "演示�
                 )
                 dominant = pca.get("dominant_loadings") or {}
                 dominant_text = "、".join(
-                    f"`{str(key).upper()}` → `{value.get('variable')}`（载荷 {_fmt_num(value.get('loading'))}）"
+                    f"`{_escape_md_inline(str(key).upper())}` → `{_escape_md_inline(value.get('variable'))}`（载荷 {_fmt_num(value.get('loading'))}）"
                     for key, value in dominant.items()
                     if isinstance(value, dict)
                 )
