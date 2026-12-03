@@ -650,3 +650,77 @@
   - 10 个 P2 项按本轮范围延后，已集中列入 §7；R6 应验证 §11 的
     SHA 与测试引用抽查，而不是要求本轮关闭 P2。
   - 未推送远程，等待协调者复核并合并。
+
+### 回执：R6 v0.5.1 独立验收（门禁 Q0–Q8）
+
+- 分支：`qa/R6-acceptance`
+- 验收基线：`8ff4f2e`（与 `origin/release/v0.5.1` 同一 SHA）
+- 验收报告提交：`e9fb5f9`（独立验收报告与 6 张浏览器证据截图）
+- 本回执单独提交
+- 总体结论：**PASS（v0.5.1）**；V1–V13 全部通过
+- 变更文件：
+  - `docs/ACCEPTANCE_REPORT_v0.5.1.md`
+  - `docs/images/acceptance-v0.5.1/V7-report-xss.png`
+  - `docs/images/acceptance-v0.5.1/V8-sheet1-analysis.png`
+  - `docs/images/acceptance-v0.5.1/V8-sheet2-reset.png`
+  - `docs/images/acceptance-v0.5.1/V8-sheet2-analysis.png`
+  - `docs/images/acceptance-v0.5.1/V9-sample1-default-report.png`
+  - `docs/images/acceptance-v0.5.1/V9-sample2-default-report.png`
+  - `docs/plan/RECEIPTS.md`
+
+验收命令与结果：
+
+- V1：干净 venv 安装 56 个包；`pytest -rxs --cov=app --cov-report=term-missing`
+  → `129 passed`，总覆盖率 92%，`stats_engine.py` 88%，无 xfail/skip。
+- V2：`npm ci` 安装 236 个包；`npm run verify` → 10 SFC、6 个测试文件、
+  33 个 Vitest 用例、642 个模块构建、CSS/Tailwind 产物门禁全部通过。
+- V3：独立 urllib 脚本完成两份示例的 sample → clean → download → analyze →
+  report 全链路，全部 HTTP 200。示例 1 字段计数 `3/1/1`、分析 65 行；
+  示例 2 字段计数 `3/0/1`、分析 66 行，并含 3 个 `p<0.05` 显著项。
+- V4：独立 AST 比较 `c50bce5..8ff4f2e` 的成功响应模型，删除/改名项为 0；
+  仅新增 `AnalyzeResponse.warnings`。
+- V5：独立构造对照组 + `n=1` 组，真实调用 `/api/stats/difference`：
+  未执行项 `p_value=null`、`p_adj=null`、`sig_label="-"`；
+  note 执行次数为 2；FDR 结果 `[1e-06, 0.0]` 与 statsmodels
+  `multipletests(method="fdr_bh")` 完全一致。
+- V6：独立构造常数列与仅 2 个有效配对的数据；对应矩阵单元为 `null`，
+  对角线为 `1.0`，warnings 包含零方差/有效配对不足原因。
+- V7：后端恶意文件名/列名/清洗日志报告无原样可执行标签且含 HTML 实体；
+  浏览器真实上传、清洗、生成报告，弹窗 0、`img[onerror]` 0、
+  `svg[onload]` 0、`on*` 属性 0。前端 8 类载荷测试通过。
+- V8：浏览器上传双 Sheet XLSX；`Field trial` 差异分析 200，切换
+  `Lab confirmation` 后旧结果、徽章和分组选择清空；重新分析 200，
+  无“指定分组列不存在”错误。
+- V9：浏览器不运行深度统计直接生成两份示例报告；字段计数分别为
+  `3/1/1` 和 `3/0/1`，均非 0。
+- V10：`gh run view 47078405946` → overall success；Backend 3.11、
+  Backend 3.12、Frontend、Docker images 四个 job 全部 success。
+  https://github.com/acdemi/dirty-data-savior/actions/runs/47078405946
+- V11：独立解析审计 §11：24 条齐全，14 已修、10 延后、0 不修；
+  18 个提交引用（12 个唯一 SHA）与 21 个测试引用全部可解析。
+- V12：CHANGELOG 0.5.1、package/lock 版本 0.5.1、README API 13/13、
+  环境变量 8/8、文档链接 `checked=18, missing=0`。
+- V13：Git 历史具体密钥 0、`sk-*` 0、`.env`/`backend/tmp` 未跟踪；
+  `npm audit --omit=dev` 仅 ECharts 已知 moderate 公告，
+  high=0、critical=0。
+
+浏览器证据：
+
+- `docs/images/acceptance-v0.5.1/V7-report-xss.png`
+- `docs/images/acceptance-v0.5.1/V8-sheet1-analysis.png`
+- `docs/images/acceptance-v0.5.1/V8-sheet2-reset.png`
+- `docs/images/acceptance-v0.5.1/V8-sheet2-analysis.png`
+- `docs/images/acceptance-v0.5.1/V9-sample1-default-report.png`
+- `docs/images/acceptance-v0.5.1/V9-sample2-default-report.png`
+
+发现的非阻断问题：
+
+- `n=1` 对照组比较的 warning 已返回组名并说明检验未执行，但没有显式写出
+  `n=1`/`n<2` 原因。V5 要求的 null、标签、计数和 FDR 均通过，建议后续补文案。
+- ECharts `GHSA-fgmj-fm8m-jvvx` 仍是已知 moderate，已在 v0.6 候选项中。
+- 生产主 JS chunk 1,370.44 kB，Rollup 大包体警告仍存在。
+
+变更边界：
+
+- 只新增验收报告、审计截图和本回执；未修改业务代码或测试代码。
+- 未推送、未创建 PR、未合并 `master`。
