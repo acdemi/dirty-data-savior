@@ -949,3 +949,36 @@
 - 发现的算法/业务 Bug：无新增 P0/P1。
 - 遗留问题：原生扩展仍受文件 URL 权限限制；CDP 注入已完成同等实机验证。
 - 结论：`PASS`。
+
+## v0.7.0
+
+### 回执：U1 设计系统、科研底座与 ECharts 拆包（门禁 U-G1、U-G4、U-G5）
+
+- 分支：`ui/U1-design-system-and-charts`
+- 提交：`28d57d423d345225023cf5ad827400a7e8c135c0`
+- 变更文件：
+  - `frontend/src/style.css`
+  - `frontend/vite.config.js`
+  - `frontend/src/utils/chartTheme.js`
+  - `frontend/src/utils/echarts.js`
+  - `frontend/src/components/stats/StatsTable.vue`
+  - `frontend/src/components/stats/StatsChartCard.vue`
+  - `frontend/src/components/stats/StatsVerdictBanner.vue`
+  - `frontend/src/components/stats/shared/statsFormat.js`
+  - 对应 `statsFormat.spec.js`、`statsBase.spec.js`、`v1Precision.spec.js`
+- 验收命令与结果：
+  - `cd frontend; npm run verify` → 16 SFC、10 个测试文件、
+    49 个 Vitest 用例、production build 与 `check:build` 全部通过。
+  - 专项 Vitest → 3 个测试文件、15 个用例通过。
+  - `git diff e79f716..HEAD -- backend/` → 空。
+- U-G1：冷灰画布、深靛蓝主色、语义色、`tabular-nums`、细滚动条和
+  `.academic-table` 出版级三线表落地。
+- U-G4：`fmtInt`、`fmtCi` 已实现；`StatsTable` 支持
+  `int/num/p/ci`、首列冻结和横向滚动阴影；`StatsChartCard` 增加全屏模态、
+  ESC 关闭、resize 与 PNG 导出。
+- U-G5：ECharts 按需注册并拆包；业务主 chunk 从 1,460,049 B 降至
+  226,651 B，减少约 84.5%；ECharts vendor 666,324 B，最大 chunk
+  满足 ≤ 750 kB。
+- 发现的算法/业务 Bug：无。
+- 遗留问题：9 个业务面板实际替换整数/CI 格式由 U3 完成。
+- 未推送。
