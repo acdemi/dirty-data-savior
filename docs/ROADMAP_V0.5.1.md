@@ -410,7 +410,7 @@ docs/CURRENT_STATE_AUDIT.md、docs/ROADMAP_TO_ACCEPTANCE.md §1。
 | R3 | Q4 | ✅ 已合并 | fix/R3-report-xss | bc97fa1 | 124 passed；reporter 88%；25 前端测试；8 类 XSS 载荷已覆盖 |
 | R4 | Q5 | ✅ 已合并 | fix/R4-sheet-reset | 6a57e31 | 30 前端测试；多 Sheet 切表清空与重新分析 200 |
 | R2 | Q3 | ✅ 已合并 | fix/R2-analyze-to-report | 621b121 | 129 后端、33 前端测试；两份示例直接生成报告 |
-| R5 | Q7 Q8 | ⬜ | | | |
+| R5 | Q7 Q8 | ✅ 已合并 | docs/R5-audit-closure | d900ea4 | 24/24 审计条目；版本 0.5.1；文档与链接检查通过 |
 | R6 | Q0–Q8 | ⬜ | | | |
 | 推送 | — | ⬜ | `release/v0.5.1` | | 每波合并后推送 |
 
