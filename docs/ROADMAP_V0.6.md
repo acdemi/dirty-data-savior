@@ -471,6 +471,6 @@ docs/ROADMAP_TO_ACCEPTANCE.md §1 和 docs/ROADMAP_V0.5.1.md §1。
 | V7 | M7 | ✅ 已合并 | `feat/V7-integration-and-export` | `780c61a` | 177 passed；总覆盖 92%；44 前端测试；19 API；ZIP 与 9 面板重置通过 |
 | V8 | M8 | ✅ 已合并 | `docs/V8-release-docs` | `7e1be4d` | 文档链接 4/4；API 19/19；版本 0.6.0；前端 verify 通过 |
 | V9 | M0–M9 | ✅ 已合并 | `qa/V9-acceptance` | `dc8ad0a` | PASS；X1–X14 全通过；177 后端、44 前端；多 Sheet UI 实机补验 |
-| 推送 | M9 | 🔄 进行中 | `release/v0.6.0` | V7 run `47105336369` | V9 已合并；等待最终远程 CI |
+| 推送 | M9 | ✅ 已完成 | `release/v0.6.0` | `cd6456e` | run `47122919082`；Backend 3.11 / 3.12、Frontend、Docker 四 job 全绿 |
 
 状态图例：⬜ 待开始 · 🔄 进行中 · 🔍 待复核 · ✅ 已合并 · ❌ 阻塞

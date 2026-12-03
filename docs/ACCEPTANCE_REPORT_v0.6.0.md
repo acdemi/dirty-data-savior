@@ -44,7 +44,7 @@ X12 的原生扩展文件选择器受文件 URL 权限限制；第二轮改用�
 | X11 | 真实脏数据 | PASS | 5000 行、364487 B、GBK、前言行、中文括号列名、混合单位、`未检出`/`ND`/`N/A`、零方差列、二分类结局、双分类因子；上传/清洗/9 个统计接口/报告/ZIP 全程无 5xx、统计接口无 `error_detail` |
 | X12 | UI 验货 | PASS | T 检验、卡方、双因素 ANOVA、分布 Q-Q、逻辑回归均在真实浏览器运行并截图；折叠态导出自动展开图表，TSV/Markdown 复制显示成功反馈；独立 CDP 浏览器完成两 Sheet XLSX 上传、运行分布诊断并切到“实验二”，9 面板结果、指标选择和分组状态全量重置；应用 console error 为 0 |
 | X13 | M8 | PASS | README 链接 `checked=4, missing=0`；实际路由 19、文档 19、缺失 0、多余 0；审计 §11 抽查 4 条 SHA 和测试名均有效 |
-| X14 | M9 | PASS | GitHub Actions run `47106131830` 对应 `6ecf02d`：Backend 3.11、Backend 3.12、Frontend、Docker images 四个 job 全部 success |
+| X14 | M9 | PASS | V9 最终推送 GitHub Actions run `47122919082` 对应 `cd6456e`：Backend 3.11、Backend 3.12、Frontend、Docker images 四个 job 全部 success |
 
 ## 4. 关键命令与输出
 
@@ -157,7 +157,7 @@ SHA=b9dd263 ... TEST_NAME_PRESENT=True
 ### X14 远程 CI
 
 ```text
-RUN=47106131830 SHA=6ecf02d53c36a846c3b268e1d54985878c7422da
+RUN=47122919082 SHA=cd6456e
 STATUS=completed CONCLUSION=success
 JOB=Backend (Python 3.12) success
 JOB=Backend (Python 3.11) success
@@ -166,7 +166,7 @@ JOB=Docker images success
 ```
 
 运行地址：
-<https://github.com/acdemi/dirty-data-savior/actions/runs/47106131830>
+<https://github.com/acdemi/dirty-data-savior/actions/runs/47122919082>
 
 ## 5. X12 UI 细节与结果
 
