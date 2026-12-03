@@ -55,4 +55,14 @@ describe('renderMarkdown 安全边界', () => {
     expect(document.querySelector('table td:last-child')?.textContent).toBe('21.5')
     expect(document.querySelector('pre code')?.textContent).toContain('print("ok")')
   })
+
+  it('给净化后的 h2/h3 注入稳定安全 ID，且仍移除攻击载荷', () => {
+    const document = parseRendered(
+      '## 执行摘要\n### 数据范围\n\n<img src="x" onerror="window.__xss=9">',
+    )
+
+    expect(document.querySelector('h2')?.id).toMatch(/^h-[a-z0-9-]+$/)
+    expect(document.querySelector('h3')?.id).toMatch(/^h-[a-z0-9-]+$/)
+    expectNoExecutableContent(document)
+  })
 })
