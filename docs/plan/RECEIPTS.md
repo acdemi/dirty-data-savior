@@ -918,3 +918,34 @@
   架构、统计矩阵和 19 个 API 已同步。
 - 发现的算法/业务 Bug：无。
 - 遗留问题：既有 Vite 主 JS 大 chunk 警告约 1.45 MB，不在 M8 范围。
+
+
+### 回执：V9 v0.6.0 独立验收（门禁 M0–M9）
+
+- 分支：`qa/V9-acceptance`
+- 提交：验收报告、截图与回执提交
+- 变更文件：
+  - `docs/ACCEPTANCE_REPORT_v0.6.0.md`
+  - `docs/images/acceptance-v0.6.0/X12-distribution-qq.png`
+  - `docs/images/acceptance-v0.6.0/X12-ttest.png`
+  - `docs/images/acceptance-v0.6.0/X12-contingency.png`
+  - `docs/images/acceptance-v0.6.0/X12-twoway-anova.png`
+  - `docs/images/acceptance-v0.6.0/X12-logistic.png`
+  - `docs/images/acceptance-v0.6.0/X12-multisheet-reset.png`
+  - `docs/plan/RECEIPTS.md`
+- 验收命令与结果：
+  - 干净 venv：`pytest -rxs --cov=app --cov-report=term`
+    → `177 passed`，xfail/skip 均为 0，总覆盖率 92%，统计模块 88%–93%。
+  - `npm run verify` → 15 个 SFC、44 个 Vitest、生产构建与 CSS 门禁通过。
+  - X4–X9 独立 SciPy / statsmodels / sklearn 对拍 → 全部通过。
+  - X10 无 Key 报告与 ZIP → 新版摘要、HTML 转义和归档结构全部通过。
+  - X11 5000 行 GBK 真实脏表 → 上传、清洗、9 个统计接口、报告和 ZIP 全程无 5xx。
+  - X13 → README 链接 4/4；API 19/19；审计 SHA 与测试名抽查有效。
+  - X14 → GitHub Actions run `47106131830` 四 job 全部 success。
+  - X12 → T 检验、卡方、双因素 ANOVA、分布 Q-Q、逻辑回归实机通过并保存截图；
+    独立 CDP 浏览器注入两 Sheet XLSX，运行分布诊断后切到“实验二”：
+    Sheet 名称正确、分析 8 行、指标选择 `0/2`、运行按钮禁用、可见结果表 0，
+    前端 10 个 reset 测试同时通过。
+- 发现的算法/业务 Bug：无新增 P0/P1。
+- 遗留问题：原生扩展仍受文件 URL 权限限制；CDP 注入已完成同等实机验证。
+- 结论：`PASS`。
