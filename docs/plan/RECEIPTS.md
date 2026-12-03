@@ -331,3 +331,54 @@
     **待用户授权推送后验证**；本地 actionlint、矩阵测试和 Docker 构建均已通过。
   - `requirements.lock.txt` 仍包含测试依赖，后续可拆分 runtime/dev 锁文件。
   - 前端主 JS chunk 约 1.33 MB，构建存在 Rollup 大 chunk 警告，不影响 CI 门禁。
+
+## 回执：T8 独立验收
+
+- 分支：`qa/T8-acceptance`
+- 提交：`d1400be`（独立验收报告与证据截图）；本回执单独提交
+- 变更文件：
+  - `docs/ACCEPTANCE_REPORT.md`
+  - `docs/images/acceptance/01-profile-clean.png`
+  - `docs/images/acceptance/02-correlation.png`
+  - `docs/images/acceptance/03-pca.png`
+  - `docs/images/acceptance/04-report.png`
+  - `docs/plan/RECEIPTS.md`
+- 总体结论：**CONDITIONAL PASS**。A1–A10、A12、A13 通过；A11 因 GitHub
+  当前没有远程 workflow 运行记录而保留为待远程补验。
+- 验收命令与结果：
+  - 干净环境：创建全新 `backend/.venv`，按锁定文件从 PyPI 安装 56 个包；
+    `npm ci` 安装 170 个包；`pip check` 输出
+    `No broken requirements found.`。
+  - `cd backend; .\.venv\Scripts\python.exe -m pytest --cov=app --cov-report=term`
+    → `122 passed`；总覆盖率 91%；`stats_engine.py` 87%。
+  - `cd backend; .\.venv\Scripts\python.exe -m pytest -rxs -q`
+    → `122 passed`；无 xfail、无 skip。
+  - 独立 scipy / statsmodels 对拍：ANOVA F `333.0464`、η² `0.913591`；
+    三组 Tukey meandiff 与 p-adj 全部匹配。
+  - 真实 HTTP 全流程：两份示例各 10 次请求全部 200；两份报告分别
+    2496 / 1980 字符，均含“演示模式”。
+  - 浏览器走查：回归、差异、相关、PCA 四模式均完成；CSV 192 B、
+    PNG 170,948 B、Markdown 5,964 B 均成功导出并验证；浏览器 error 日志为空。
+  - `cd frontend; npm run verify` → 10 个 SFC、16 个 Vitest、639 个模块生产构建、
+    产物 CSS 门禁全部通过。
+  - 加固：51 MiB 上传 413；非法 `file_id` 400；CORS 允许/拒绝分支符合配置；
+    `TMP_TTL_HOURS=0` 启动清理生效。
+  - 非破坏性：清洗前后原始文件与 `_parsed.csv` SHA256 均为
+    `995e9c5746ba04cb084913aec2599696ed24a349c205a8a4c1fe5fcac7bc8eaa`。
+  - 安全：Git 历史未发现具体密钥值；`.env`、`backend/tmp` 未被跟踪。
+  - 文档：README 链接 `checked=4, missing=0`；API `13/13`；环境变量 `8/8`。
+  - CI：workflow YAML 与 backend/frontend/docker 三 job 结构检查通过；
+    GitHub Actions API 返回 0 次运行，远程门禁待补验。
+  - Docker：`docker compose up -d --build` 成功；8080 返回 200，
+    8000/docs 返回 200，`/api/health` 返回 `status=ok`。
+- 发现的缺陷（本轮只记录，未修）：
+  - **P1 BUG-T8-01**：报告“字段语义结构”仍显示数值列、时间列、分组列均为 0；
+    同页体检结果为 3 个数值列与 1 个分组列。定位：`analysisResult` 未接入默认分析链路。
+  - **P1 BUG-T8-02**：报告使用 `v-html` 直接渲染 `marked.parse` 输出，
+    未配置 HTML sanitizer，存在恶意列名或模型输出触发 XSS 的风险。
+  - **P2 BUG-T8-03**：`npm audit --omit=dev` 报告 ECharts moderate XSS 公告
+    `GHSA-fgmj-fm8m-jvvx`；修复需要主版本升级。
+  - **P3 BUG-T8-04**：主 JS chunk 约 1.33 MB，构建非阻断但影响首屏体积。
+- 遗留问题：
+  - GitHub Actions 远程运行状态待推送授权后补验。
+  - A11 是总体结论为 CONDITIONAL PASS 的唯一验收项原因；其余硬性检查均已通过。
