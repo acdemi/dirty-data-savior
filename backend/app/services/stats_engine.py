@@ -1030,8 +1030,10 @@ def run_difference(req: DifferenceRequest) -> Dict[str, Any]:
             sum(float(np.sum((values - float(np.mean(values))) ** 2)) for values in group_values)
         )
         ss_total = ss_between + ss_within
+        result["anova"]["df_between"] = df_between
+        result["anova"]["df_within"] = df_within
 
-        if ss_total > 0:
+        if ss_total > 0 and df_within >= 1:
             try:
                 with warnings.catch_warnings():
                     warnings.simplefilter("ignore")
@@ -1050,6 +1052,11 @@ def run_difference(req: DifferenceRequest) -> Dict[str, Any]:
                 }
             except Exception as exc:
                 result["anova"]["note"] = "单因素 ANOVA 计算失败：" + str(exc)
+        elif df_within < 1:
+            result["anova"]["eta_squared"] = None
+            result["anova"]["note"] = (
+                "每组仅 1 个有效观测，组内自由度为 0，无法计算 ANOVA 与 η²。"
+            )
         else:
             result["anova"]["note"] = "所有观测值完全一致（总平方和为 0），无法计算 ANOVA。"
 
