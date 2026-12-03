@@ -229,3 +229,52 @@
   - `requirements.lock.txt` 为当前验证环境的完整 `pip freeze`，因此包含测试依赖；
     不改变运行时兼容范围，但会增大仅运行时镜像的安装集合，可在后续单独拆分
     runtime/dev 锁文件。
+
+## 回执：T6 CI 流水线
+
+- 分支：`ci/T6-github-actions`
+- 提交：`efaa178`（GitHub Actions 流水线与兼容依赖锁定）；本回执单独提交
+- 变更文件：
+  - `.github/workflows/ci.yml`
+  - `README.md`
+  - `backend/requirements.lock.txt`
+  - `backend/.dockerignore`
+  - `frontend/.dockerignore`
+  - `frontend/Dockerfile`
+- 验收命令与结果：
+  - `actionlint`
+    → 通过，退出码 0，workflow 无语法或表达式错误（actionlint 1.7.12）。
+  - `cd backend; .\.venv\Scripts\python.exe -m pytest --cov=app
+    --cov-fail-under=80 --cov-report=term-missing --cov-report=xml`
+    → 通过，`122 passed`；总覆盖率 **91.40%**，`coverage.xml` 已生成。
+  - 在 `python:3.11-slim` 干净容器中安装锁定依赖并运行同一 pytest 门禁
+    → 通过，`122 passed`；Python 3.11.15；总覆盖率 **91.40%**。
+  - 在 `python:3.12-slim` 干净容器中安装锁定依赖并运行同一 pytest 门禁
+    → 通过，`122 passed`；Python 3.12.16；总覆盖率 **91.40%**。
+  - `cd frontend; npm ci --dry-run` → 通过，锁文件与 `package.json` 一致。
+  - `cd frontend; npm run verify`
+    → 通过；10 个 SFC 校验通过，16 个 Vitest 用例通过，639 个模块完成构建，
+    CSS 构建产物门禁与 Tailwind CDN 检查通过。
+  - `docker compose config --quiet` → 通过，Compose 配置可解析。
+  - `docker compose build` → 通过；`t6-backend:latest` 与
+    `t6-frontend:latest` 均成功构建。
+- CI 流水线内容：
+  - `backend`：Python 3.11 / 3.12 矩阵；pip 缓存；锁定依赖安装；
+    `--cov-fail-under=80` 与 `coverage.xml` artifact 上传。
+  - `frontend`：Node 20；npm 缓存；`npm ci`；`npm run verify`。
+  - `docker`：依赖 backend 与 frontend 两个 job，执行 `docker compose build`，
+    不推送镜像。
+  - README 顶部新增指向 `acdemi/dirty-data-savior` 的 CI 徽章。
+- 发现的集成问题（均已修复）：
+  - **BUG-T6-01**：T4 锁文件中的 `numpy==2.5.5` 与 `scipy==1.18.1`
+    仅支持 Python 3.12，导致计划要求的 Python 3.11 矩阵及
+    Python 3.11 后端镜像在安装阶段失败。已改为同时支持 3.11/3.12 的
+    `numpy==2.4.6` 与 `scipy==1.17.1`，并以两套干净容器全量测试验证。
+  - **BUG-T6-02**：前端 Dockerfile 使用 `npm install` 且无 `.dockerignore`，
+    镜像构建可能绕过锁文件并把宿主 `node_modules` 带入构建上下文。已改为
+    `npm ci`，补齐前后端 `.dockerignore`。
+- 遗留问题：
+  - 按任务约束未推送到远程，GitHub Actions 的远程运行状态为
+    **待用户授权推送后验证**；本地 actionlint、矩阵测试和 Docker 构建均已通过。
+  - `requirements.lock.txt` 仍包含测试依赖，后续可拆分 runtime/dev 锁文件。
+  - 前端主 JS chunk 约 1.33 MB，构建存在 Rollup 大 chunk 警告，不影响 CI 门禁。
