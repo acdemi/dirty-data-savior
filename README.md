@@ -2,6 +2,8 @@
 
 # 🛡️ Dirty Data Savior（脏数据一键救星）
 
+[![CI](https://github.com/acdemi/dirty-data-savior/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/acdemi/dirty-data-savior/actions/workflows/ci.yml)
+
 **面向科研实验与工程传感场景的自动化数据体检、非破坏性清洗、统计假设检验与 AI 流式诊断全栈平台**
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
