@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  buildMarkdownTable,
+  buildTableTsv,
   downloadCsv,
   exportTableCsv,
   fmtInt,
@@ -125,5 +127,20 @@ describe('statsFormat 文件导出', () => {
     saveDataUrl('data:image/png;base64,abc', 'chart.png')
     expect(browser.click).toHaveBeenCalledOnce()
     expect(browser.createElement.mock.results[0].value.download).toBe('chart.png')
+  })
+
+  it('生成可粘贴到 Excel 的 TSV 与 Markdown 三线表', () => {
+    const headers = ['组别', '均值', '备注']
+    const rows = [
+      ['A', '1.25', '第一行\n第二行'],
+      ['B', '2.50', '含 | 竖线'],
+    ]
+
+    expect(buildTableTsv(headers, rows)).toBe(
+      '组别\t均值\t备注\r\nA\t1.25\t第一行 第二行\r\nB\t2.50\t含 | 竖线'
+    )
+    expect(buildMarkdownTable(headers, rows)).toContain('| 组别 | 均值 | 备注 |')
+    expect(buildMarkdownTable(headers, rows)).toContain('| A | 1.25 | 第一行<br>第二行 |')
+    expect(buildMarkdownTable(headers, rows)).toContain('含 \\| 竖线')
   })
 })

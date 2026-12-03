@@ -238,7 +238,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import apiClient from '../../api/client.js'
+import { runLogisticAnalysis } from '../../api/client.js'
 import StatsTable from './StatsTable.vue'
 import StatsChartCard from './StatsChartCard.vue'
 import { fmtNum, fmtP, fmtPercent, pValueClass } from './shared/statsFormat.js'
@@ -458,7 +458,7 @@ async function runAnalysis() {
   loading.value = true
   const requestDatasetKey = props.datasetKey
   try {
-    const response = await apiClient.post('/stats/logistic', {
+    const response = await runLogisticAnalysis({
       file_id: props.fileId,
       target_y: targetY.value,
       feature_xs: [...selectedXs.value],

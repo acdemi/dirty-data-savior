@@ -227,7 +227,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import apiClient from '../../api/client.js'
+import { runTTestAnalysis } from '../../api/client.js'
 import StatsTable from './StatsTable.vue'
 import StatsChartCard from './StatsChartCard.vue'
 import { fmtNum, fmtP, pValueClass, significanceText } from './shared/statsFormat.js'
@@ -627,7 +627,7 @@ async function runAnalysis() {
   const serial = ++requestSerial
   const requestDatasetKey = props.datasetKey
   try {
-    const response = await apiClient.post('/stats/ttest', payload)
+    const response = await runTTestAnalysis(payload)
     if (serial !== requestSerial || requestDatasetKey !== props.datasetKey) return
     result.value = response
     emit('result', response)

@@ -183,7 +183,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import apiClient from '../../api/client.js'
+import { runContingencyAnalysis } from '../../api/client.js'
 import StatsChartCard from './StatsChartCard.vue'
 import StatsTable from './StatsTable.vue'
 import { fmtNum, fmtP, pValueClass, sigText } from './shared/statsFormat.js'
@@ -338,7 +338,7 @@ async function runAnalysis() {
   loading.value = true
   const requestedDatasetKey = props.datasetKey
   try {
-    const response = await apiClient.post('/stats/contingency', {
+    const response = await runContingencyAnalysis({
       file_id: props.fileId,
       row_col: rowCol.value,
       col_col: colCol.value,
