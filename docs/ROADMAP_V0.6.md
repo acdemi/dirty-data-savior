@@ -462,8 +462,8 @@ docs/ROADMAP_TO_ACCEPTANCE.md §1 和 docs/ROADMAP_V0.5.1.md §1。
 
 | ID | 门禁 | 状态 | 分支 | 合并提交 | 备注 |
 |---|---|---|---|---|---|
-| V1 | M1 | ⬜ | | | |
-| V2 | M2 | ⬜ | | | |
+| V1 | M1 | ✅ 已合并 | `feat/V1-precision-and-multigroup` | `2a12c99` | 135 passed；总覆盖 92%；`stats_engine.py` 88%；M1 ①–⑥通过 |
+| V2 | M2 | ✅ 已合并 | `feat/V2-ttest-workbench` | `d2309ac` | 138 passed；总覆盖 92%；`stats_ttest.py` 88%；前端 verify 通过 |
 | V3 | M3 | ✅ 已合并 | `feat/V3-contingency-chi2` | `a6ae667` | 135 passed；总覆盖 92%；`stats_contingency.py` 92%；前端 verify 通过 |
 | V4 | M4 | ⬜ | | | |
 | V5 | M5 | ⬜ | | | |

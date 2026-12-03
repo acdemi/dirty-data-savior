@@ -748,3 +748,53 @@
 - 发现的算法/业务 Bug：无。
 - 遗留问题：接口挂载、Tab2 导航、报告摘要联动按计划留给 V7。
 - M9：未推送；由协调者在第 2 波完成后统一推送。
+
+### 回执：V1 科研精度 P2 收口与多组差异补强（门禁 M0、M1、M9）
+
+- 分支：`feat/V1-precision-and-multigroup`
+- 提交：`2a12c9954fd6406fd798a62e998626012b4b3264`
+- 变更文件：
+  - `backend/app/services/stats_engine.py`
+  - `backend/app/services/analyzer.py`
+  - `backend/app/schemas/stats.py`
+  - `backend/tests/test_stats_difference.py`
+  - `backend/tests/test_stats_correlation_pca.py`
+  - `backend/tests/test_sanitize_and_analyzer.py`
+  - `frontend/src/components/stats/DifferencePanel.vue`
+  - `frontend/src/components/stats/StatsChartCard.vue`
+  - `frontend/src/components/stats/__tests__/v1Precision.spec.js`
+- 验收命令与结果：
+  - `.\.venv\Scripts\python.exe -m pytest -rxs --cov=app --cov-report=term`
+    → `135 passed`，总覆盖率 92%，`stats_engine.py` 88%，
+    `analyzer.py` 92%，无 xfail/skip。
+  - `npm run verify` → 35 个 Vitest 用例、production build 和
+    `check:build` 全部通过。
+- M1：PCA 零方差列剔除与 warning、`n=1` SD/SE 为 null 且 warning 含
+  `n<2`、数值分组 `"1.0"` 匹配 `"1"`、折叠态非空 PNG 导出、
+  Welch ANOVA 与 statsmodels 对拍、Dunn tie 校正 + BH-FDR + CLD
+  与独立公式对拍，六条全部通过。
+- 发现的算法/业务 Bug：无未处理项。
+- 遗留问题：既有前端大 chunk 警告不属于 M1 验收项。
+- M9：未推送；由协调者在第 2 波完成后统一推送。
+
+### 回执：V2 T 检验工作台（门禁 M0、M2、M9）
+
+- 分支：`feat/V2-ttest-workbench`
+- 提交：`d2309ac2528eba9912d8f1329a5109466e50ba5c`
+- 变更文件：
+  - `backend/app/schemas/stats_ttest.py`
+  - `backend/app/services/stats_ttest.py`
+  - `backend/tests/test_stats_ttest.py`
+  - `frontend/src/components/stats/TTestPanel.vue`
+  - `frontend/src/components/stats/__tests__/ttestPanelReset.spec.js`
+- 验收命令与结果：
+  - `.\.venv\Scripts\python.exe -m pytest -rxs --cov=app --cov-report=term`
+    → `138 passed`，总覆盖率 92%，`stats_ttest.py` 88%，无 xfail/skip。
+  - `npm run verify` → 34 个 Vitest 用例、11/11 SFC、production build
+    和 `check:build` 全部通过。
+- M2：Student/Welch t、Mann-Whitney U、配对 t、Wilcoxon、单样本 t
+  与 SciPy 对拍；95% CI、Cohen's d、Hedges' g、d_z 与公式对拍；
+  双侧/单侧和样本不足、常量差值退化均通过。
+- 发现的算法/业务 Bug：无。
+- 遗留问题：路由挂载、Tab2 导航和报告摘要联动留给 V7。
+- M9：未推送；由协调者在第 2 波完成后统一推送。
