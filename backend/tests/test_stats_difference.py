@@ -3,7 +3,10 @@ from typing import Callable
 import numpy as np
 import pandas as pd
 import pytest
+from fastapi.testclient import TestClient
 from scipy import stats
+from scipy.stats import norm, rankdata
+from statsmodels.stats.oneway import anova_oneway
 from statsmodels.stats.multicomp import pairwise_tukeyhsd
 from statsmodels.stats.multitest import multipletests
 
@@ -266,3 +269,154 @@ def test_single_observation_each_group_has_no_eta_squared(
     )
     assert result["anova"]["df_within"] == 0
     assert result["anova"]["eta_squared"] is None
+
+
+def test_welch_anova_matches_statsmodels_when_variances_differ(
+    register_df: Callable[[pd.DataFrame], str],
+) -> None:
+    rng = np.random.default_rng(2026)
+    groups = {
+        "A": rng.normal(0.0, 1.0, 20),
+        "B": rng.normal(1.0, 4.0, 25),
+        "C": rng.normal(2.0, 8.0, 30),
+    }
+    result = _run_difference(register_df, groups, test_mode="parametric")
+
+    reference = anova_oneway(list(groups.values()), use_var="unequal")
+    assert result["assumptions"]["levene"]["is_homogeneous"] is False
+    assert result["welch_anova"]["f_stat"] == pytest.approx(
+        round(float(reference.statistic), 4), abs=1e-4
+    )
+    assert result["welch_anova"]["df_num"] == pytest.approx(
+        round(float(reference.df_num), 4), abs=1e-4
+    )
+    assert result["welch_anova"]["df_denom"] == pytest.approx(
+        round(float(reference.df_denom), 4), abs=1e-4
+    )
+    assert result["welch_anova"]["p_value"] == pytest.approx(
+        round(float(reference.pvalue), 6), abs=1e-6
+    )
+    assert result["welch_anova"]["is_significant"] == (
+        float(reference.pvalue) < 0.05
+    )
+
+
+def test_dunn_tie_correction_bh_fdr_and_cld_match_independent_formula(
+    register_df: Callable[[pd.DataFrame], str],
+) -> None:
+    groups = {
+        "A": np.array([1.0, 2.0, 2.0, 3.0, 4.0]),
+        "B": np.array([2.0, 3.0, 4.0, 4.0, 5.0]),
+        "C": np.array([6.0, 7.0, 8.0, 8.0, 9.0]),
+    }
+    result = _run_difference(register_df, groups, test_mode="nonparametric")
+
+    names = list(groups)
+    values = np.concatenate([groups[name] for name in names])
+    ranks = rankdata(values, method="average")
+    offsets = np.cumsum([0] + [len(groups[name]) for name in names[:-1]])
+    mean_ranks = {
+        name: float(ranks[offset : offset + len(groups[name])].mean())
+        for name, offset in zip(names, offsets)
+    }
+    tie_counts = np.unique(values, return_counts=True)[1]
+    tie_correction = float(np.sum(tie_counts**3 - tie_counts))
+    variance = (
+        len(values) * (len(values) + 1) / 12.0
+        - tie_correction / (12.0 * (len(values) - 1))
+    )
+
+    pair_names: list[tuple[str, str]] = []
+    raw_p_values: list[float] = []
+    for left_index, left in enumerate(names):
+        for right in names[left_index + 1 :]:
+            z_value = (mean_ranks[left] - mean_ranks[right]) / np.sqrt(
+                variance * (1.0 / len(groups[left]) + 1.0 / len(groups[right]))
+            )
+            raw_p_values.append(float(2.0 * norm.sf(abs(z_value))))
+            pair_names.append((left, right))
+    _, adjusted, _, _ = multipletests(raw_p_values, alpha=0.05, method="fdr_bh")
+
+    dunn = result["dunn_cld"]
+    assert dunn["available"] is True
+    assert dunn["method"] == "Dunn (BH-FDR)"
+    actual = {(item["group1"], item["group2"]): item for item in dunn["pairwise"]}
+    for (left, right), expected_p in zip(pair_names, adjusted):
+        assert actual[(left, right)]["p_adj"] == pytest.approx(
+            round(float(expected_p), 6), abs=1e-6
+        )
+    assert {item["group"] for item in dunn["groups"]} == set(groups)
+    assert all(item["letters"] for item in dunn["groups"])
+    assert result["cld"]["method"] == "Tukey HSD"
+
+
+def test_group_filter_normalizes_integer_float_labels(
+    register_df: Callable[[pd.DataFrame], str],
+) -> None:
+    df = pd.DataFrame(
+        {
+            "group": [1.0, 1.0, 2.0, 2.0, 3.0, 3.0],
+            "metric": [10.0, 11.0, 20.0, 21.0, 30.0, 31.0],
+        }
+    )
+    result = stats_engine.run_difference(
+        DifferenceRequest(
+            file_id=register_df(df),
+            group_col="group",
+            metric="metric",
+            selected_groups=["1", "2"],
+            test_mode="parametric",
+        )
+    )
+    assert result["selected_groups"] == ["1", "2"]
+    assert result["rows"] == 4
+
+
+def test_difference_api_accepts_integer_string_groups(
+    client: TestClient,
+) -> None:
+    source = pd.DataFrame(
+        {
+            "group": [1.0, 1.0, 2.0, 2.0, 3.0],
+            "metric": [10.0, 11.0, 20.0, 21.0, 30.0],
+        }
+    )
+    upload = client.post(
+        "/api/upload",
+        files={
+            "file": (
+                "numeric-groups.csv",
+                source.to_csv(index=False).encode("utf-8-sig"),
+                "text/csv",
+            )
+        },
+    )
+    assert upload.status_code == 200, upload.text
+    file_id = upload.json()["file_id"]
+
+    response = client.post(
+        "/api/stats/difference",
+        json={
+            "file_id": file_id,
+            "group_col": "group",
+            "selected_groups": ["1", "2"],
+            "metric": "metric",
+            "test_mode": "parametric",
+        },
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["selected_groups"] == ["1", "2"]
+
+
+def test_group_descriptives_return_null_sd_for_singleton(
+    register_df: Callable[[pd.DataFrame], str],
+) -> None:
+    result = _run_difference(
+        register_df,
+        {"A": np.array([1.0]), "B": np.array([2.0, 3.0])},
+        test_mode="parametric",
+        control_group="B",
+    )
+    singleton = next(item for item in result["descriptives"] if item["group"] == "A")
+    assert singleton["sd"] is None
+    assert any("n<2" in warning for warning in result["warnings"])

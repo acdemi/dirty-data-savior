@@ -136,6 +136,24 @@
             <div class="mt-1 text-[11px]" :class="pValueClass(kruskal.p_value)">p = {{ fmtP(kruskal.p_value) }} · {{ significanceText(kruskal.p_value) }}</div>
           </div>
         </div>
+        <div
+          v-if="welchAnova"
+          class="mt-3 rounded-xl border px-4 py-3"
+          :class="levene.is_homogeneous === false ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-slate-200 bg-slate-50 text-slate-700'"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs font-bold">
+              Welch ANOVA{{ levene.is_homogeneous === false ? '（方差不齐时推荐参考）' : ' 对照结果' }}
+            </div>
+            <div class="text-xs font-semibold">
+              F = {{ fmtNum(welchAnova.f_stat, 3) }} · p = {{ fmtP(welchAnova.p_value) }}
+            </div>
+          </div>
+          <p class="mt-1 text-[11px] leading-relaxed">
+            df = ({{ fmtNum(welchAnova.df_num, 3) }}, {{ fmtNum(welchAnova.df_denom, 3) }}) · {{ significanceText(welchAnova.p_value) }}
+          </p>
+          <p v-if="welchAnova.note" class="mt-1 text-[11px] leading-relaxed opacity-80">{{ welchAnova.note }}</p>
+        </div>
       </section>
 
       <!-- 组间对比三线表 -->
@@ -144,6 +162,33 @@
           <span :class="cellClass(row, col)">{{ value }}</span>
         </template>
       </StatsTable>
+
+      <section v-if="dunnCld && dunnCld.available && result.test_mode_used === 'nonparametric'" class="rounded-2xl border border-slate-200 bg-white shadow-sm p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 class="text-sm font-bold text-slate-900">Dunn 非参数事后比较</h4>
+            <p class="mt-0.5 text-xs text-slate-500">{{ dunnCld.note }}</p>
+          </div>
+          <span class="text-[11px] px-2 py-0.5 rounded-full border border-violet-200 bg-violet-50 text-violet-700">Tie 校正 + BH-FDR</span>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <span
+            v-for="item in dunnCld.groups"
+            :key="item.group"
+            class="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700"
+          >
+            {{ item.group }}：{{ item.letters }}
+          </span>
+        </div>
+        <StatsTable
+          title="Dunn 两两比较明细"
+          subtitle="p 值已做 Benjamini-Hochberg FDR 校正"
+          :badge="`${dunnRows.length} 对`"
+          :columns="dunnColumns"
+          :rows="dunnRows"
+          csv-name="Dunn非参数事后比较"
+        />
+      </section>
 
       <!-- 配套图 -->
       <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
@@ -229,6 +274,10 @@ const anova = computed(() => result.value?.anova || {})
 
 const kruskal = computed(() => result.value?.kruskal || {})
 
+const welchAnova = computed(() => result.value?.welch_anova || null)
+
+const dunnCld = computed(() => result.value?.dunn_cld || null)
+
 const effectSizeText = computed(() => {
   const eta = anova.value.eta_squared
   if (eta === null || eta === undefined) return '无法计算'
@@ -243,7 +292,10 @@ const rows = computed(() => {
   const data = result.value
   if (!data) return []
   const posthocMap = new Map((data.posthoc?.comparisons || []).map((c) => [c.group, c]))
-  const cldMap = new Map((data.cld?.groups || []).map((g) => [g.group, g]))
+  const activeCld = data.test_mode_used === 'nonparametric' && data.dunn_cld?.available
+    ? data.dunn_cld
+    : data.cld
+  const cldMap = new Map((activeCld?.groups || []).map((g) => [g.group, g]))
   const list = (data.descriptives || []).map((d) => {
     const posthocItem = posthocMap.get(d.group) || {}
     const cldItem = cldMap.get(d.group) || {}
@@ -281,12 +333,13 @@ const tableSubtitle = computed(() => {
   parts.push(`指标 ${data.metric} · 分组列 ${data.group_col}`)
   if (data.control_group) parts.push(`对照组 ${data.control_group} · ${data.posthoc?.method || '两两比较'} · FDR-BH 校正`)
   else parts.push('未指定对照组，未执行两两比较')
-  if (data.cld?.available === false && data.cld?.note) parts.push(`Tukey 字母：${data.cld.note}`)
+  if (data.test_mode_used === 'nonparametric' && data.dunn_cld?.available) parts.push('Dunn 事后比较（Tie 校正 + BH-FDR）')
+  else if (data.cld?.available === false && data.cld?.note) parts.push(`Tukey 字母：${data.cld.note}`)
   if (data.posthoc?.note) parts.push(data.posthoc.note)
   return parts.join(' · ')
 })
 
-const tableColumns = [
+const tableColumns = computed(() => [
   { key: 'group', label: '分组', align: 'left' },
   { key: 'n', label: 'n', format: (row) => (row.n === null || row.n === undefined ? '—' : String(row.n)) },
   { key: 'mean_sd', label: 'Mean ± SD', format: (row) => `${fmtNum(row.mean, 3)} ± ${fmtNum(row.sd, 3)}`, csv: (row) => `${row.mean ?? ''}±${row.sd ?? ''}` },
@@ -294,7 +347,22 @@ const tableColumns = [
   { key: 'p_value', label: 'p 值（vs 对照）', format: (row) => (row.p_value === null || row.p_value === undefined ? '—' : fmtP(row.p_value)) },
   { key: 'p_adj', label: 'p_adj（FDR）', format: (row) => (row.p_adj === null || row.p_adj === undefined ? '—' : fmtP(row.p_adj)) },
   { key: 'sig_label', label: '显著性', align: 'center', format: (row) => sigText(row.sig_label) || '—' },
-  { key: 'letters', label: 'Tukey 字母', align: 'center', format: (row) => row.letters || '—' },
+  {
+    key: 'letters',
+    label: result.value?.test_mode_used === 'nonparametric' && result.value?.dunn_cld?.available ? 'Dunn 字母' : 'Tukey 字母',
+    align: 'center',
+    format: (row) => row.letters || '—',
+  },
+])
+
+const dunnRows = computed(() => dunnCld.value?.pairwise || [])
+
+const dunnColumns = [
+  { key: 'group1', label: '分组 1', align: 'left' },
+  { key: 'group2', label: '分组 2', align: 'left' },
+  { key: 'meandiff', label: '均值差（2 − 1）', format: (row) => fmtNum(row.meandiff, 4) },
+  { key: 'p_adj', label: 'p_adj（BH-FDR）', format: (row) => fmtP(row.p_adj) },
+  { key: 'sig_label', label: '显著性', align: 'center', format: (row) => sigText(row.sig_label) || '—' },
 ]
 
 function cellClass(row, col) {
@@ -308,7 +376,11 @@ function cellClass(row, col) {
 const chartGroups = computed(() => rows.value.map((r) => (r.is_control ? `${r.group}（对照）` : r.group)))
 
 const barSubtitle = computed(() => {
-  const mode = labelMode.value === 'star' ? '对照组显著性星号' : 'Tukey HSD 字母标记'
+  const mode = labelMode.value === 'star'
+    ? '对照组显著性星号'
+    : result.value?.test_mode_used === 'nonparametric'
+      ? 'Dunn BH-FDR 字母标记'
+      : 'Tukey HSD 字母标记'
   return `指标 ${result.value?.metric || ''} · 标注：${mode}`
 })
 

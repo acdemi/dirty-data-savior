@@ -15,6 +15,7 @@
   error_detail 或安全跳过，不向上抛出未处理的 500 错误。
 """
 import math
+import re
 import warnings
 from datetime import date, datetime
 from pathlib import Path
@@ -30,6 +31,7 @@ from sklearn.ensemble import RandomForestRegressor
 from sklearn.preprocessing import StandardScaler
 from statsmodels.stats.multicomp import pairwise_tukeyhsd
 from statsmodels.stats.multitest import multipletests
+from statsmodels.stats.oneway import anova_oneway
 from statsmodels.stats.outliers_influence import variance_inflation_factor
 
 from app.core.config import get_tmp_dir
@@ -140,6 +142,25 @@ def _numeric_series(series: pd.Series) -> pd.Series:
     return pd.to_numeric(series, errors="coerce").replace([np.inf, -np.inf], np.nan)
 
 
+def _normalize_group_label(value: Any) -> str:
+    """统一分组标签，避免数值列 1.0 与前端字符串 "1" 无法匹配。"""
+    if value is None or pd.isna(value):
+        return ""
+    if isinstance(value, (bool, np.bool_)):
+        return str(bool(value))
+    if isinstance(value, (int, np.integer)):
+        return str(int(value))
+    if isinstance(value, (float, np.floating)):
+        number = float(value)
+        if math.isfinite(number) and number.is_integer():
+            return str(int(number))
+        return str(number)
+    text = str(value).strip()
+    if re.fullmatch(r"[+-]?\d+\.0+", text):
+        return str(int(float(text)))
+    return text
+
+
 def _cap_points(points: List[List[float]], limit: int = MAX_SCATTER_POINTS) -> List[List[float]]:
     """散点过多时等距降采样，避免响应体过大。"""
     if len(points) <= limit:
@@ -201,7 +222,7 @@ def _apply_group_filter(
 
     key = _group_key_for(df)
     work = df.copy()
-    work[key] = work[group_col].astype(str).str.strip()
+    work[key] = work[group_col].map(_normalize_group_label)
     valid_mask = (
         work[group_col].notna()
         & (work[key] != "")
@@ -587,7 +608,7 @@ def _describe_group(name: str, values: np.ndarray) -> Dict[str, Any]:
             "max": None,
         }
     q1, median, q3 = np.percentile(values, [25, 50, 75])
-    sd_value = float(np.std(values, ddof=1)) if count > 1 else 0.0
+    sd_value = float(np.std(values, ddof=1)) if count > 1 else None
     return {
         "group": name,
         "n": count,
@@ -875,6 +896,163 @@ def _run_tukey_cld(
         }
 
 
+def _run_welch_anova(
+    group_values: List[np.ndarray], homogeneous: Optional[bool]
+) -> Optional[Dict[str, Any]]:
+    """计算 Welch ANOVA；样本不足或数值失败时返回 None。"""
+    if len(group_values) < 2 or any(len(values) < 2 for values in group_values):
+        return None
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            reference = anova_oneway(group_values, use_var="unequal")
+        p_value = float(reference.pvalue)
+        if homogeneous is False:
+            note = (
+                "Levene 检验提示方差不齐，Welch ANOVA 不要求各组方差相等，"
+                "建议与 Kruskal-Wallis 结果交叉参考。"
+            )
+        elif homogeneous is None:
+            note = (
+                "方差齐性无法完整判断，Welch ANOVA 可作为不依赖等方差的参考。"
+            )
+        else:
+            note = "Welch ANOVA 不要求各组方差相等，可与经典单因素 ANOVA 对照参考。"
+        return {
+            "f_stat": _safe_float(reference.statistic, 4),
+            "df_num": _safe_float(reference.df_num, 4),
+            "df_denom": _safe_float(reference.df_denom, 4),
+            "p_value": _safe_float(p_value, 6),
+            "is_significant": bool(math.isfinite(p_value) and p_value < ALPHA),
+            "note": note,
+        }
+    except Exception:
+        return None
+
+
+def _run_dunn_cld(
+    group_names: List[str],
+    group_values: List[np.ndarray],
+    alpha: float = ALPHA,
+) -> Dict[str, Any]:
+    """Dunn 两两秩比较（tie 校正 + BH-FDR）与紧凑字母标记。"""
+    group_count = len(group_names)
+    if group_count < 2:
+        return {
+            "available": False,
+            "method": "Dunn (BH-FDR)",
+            "alpha": alpha,
+            "groups": [],
+            "pairwise": [],
+            "note": "有效分组不足 2 个，无法执行 Dunn 检验。",
+        }
+    if group_count > MAX_CLD_GROUPS:
+        return {
+            "available": False,
+            "method": "Dunn (BH-FDR)",
+            "alpha": alpha,
+            "groups": [],
+            "pairwise": [],
+            "note": "有效分组数超过 "
+            + str(MAX_CLD_GROUPS)
+            + " 个，已跳过 Dunn 检验。",
+        }
+    if any(len(values) < 2 for values in group_values):
+        return {
+            "available": False,
+            "method": "Dunn (BH-FDR)",
+            "alpha": alpha,
+            "groups": [],
+            "pairwise": [],
+            "note": "部分分组有效样本量 n<2，已跳过 Dunn 检验。",
+        }
+
+    try:
+        combined = np.concatenate([np.asarray(values, dtype=float) for values in group_values])
+        total = int(len(combined))
+        ranks = sps.rankdata(combined, method="average")
+        _, tie_counts = np.unique(combined, return_counts=True)
+        tie_term = float(np.sum(tie_counts**3 - tie_counts))
+        rank_variance = total * (total + 1) / 12.0
+        if total > 1:
+            rank_variance -= tie_term / (12.0 * (total - 1))
+        if rank_variance <= 0:
+            raise ValueError("tie 校正后秩方差非正")
+
+        offsets = np.cumsum([0] + [len(values) for values in group_values[:-1]])
+        mean_ranks = [
+            float(ranks[int(offset) : int(offset) + len(values)].mean())
+            for offset, values in zip(offsets, group_values)
+        ]
+        means = [float(np.mean(values)) for values in group_values]
+
+        pair_positions: List[Tuple[int, int]] = [
+            (left, right)
+            for left in range(group_count)
+            for right in range(left + 1, group_count)
+        ]
+        raw_p_values: List[float] = []
+        for left, right in pair_positions:
+            denominator = math.sqrt(
+                rank_variance
+                * (
+                    1.0 / len(group_values[left])
+                    + 1.0 / len(group_values[right])
+                )
+            )
+            z_value = (mean_ranks[left] - mean_ranks[right]) / denominator
+            raw_p_values.append(float(2.0 * sps.norm.sf(abs(z_value))))
+
+        adjusted = multipletests(raw_p_values, alpha=alpha, method="fdr_bh")[1]
+        sig_diff = [[False] * group_count for _ in range(group_count)]
+        pairwise: List[Dict[str, Any]] = []
+        for (left, right), p_adj in zip(pair_positions, adjusted):
+            adjusted_value = float(p_adj)
+            is_significant = bool(adjusted_value < alpha)
+            sig_diff[left][right] = is_significant
+            sig_diff[right][left] = is_significant
+            pairwise.append(
+                {
+                    "group1": group_names[left],
+                    "group2": group_names[right],
+                    "meandiff": _safe_float(means[right] - means[left], 4),
+                    "p_adj": _safe_float(adjusted_value, 6),
+                    "reject": is_significant,
+                    "sig_label": _sig_label(adjusted_value),
+                }
+            )
+
+        ordered_names, display = _compact_letter_display(
+            group_names, means, sig_diff
+        )
+        groups = [
+            {
+                "group": name,
+                "mean": _safe_float(means[group_names.index(name)], 4),
+                "n": int(len(group_values[group_names.index(name)])),
+                "letters": display.get(name, ""),
+            }
+            for name in ordered_names
+        ]
+        return {
+            "available": True,
+            "method": "Dunn (BH-FDR)",
+            "alpha": alpha,
+            "groups": groups,
+            "pairwise": pairwise,
+            "note": "Dunn 两两秩比较含结（tie）校正，P 值经 Benjamini-Hochberg FDR 校正；字母相同表示差异不显著。",
+        }
+    except Exception as exc:
+        return {
+            "available": False,
+            "method": "Dunn (BH-FDR)",
+            "alpha": alpha,
+            "groups": [],
+            "pairwise": [],
+            "note": "Dunn 检验计算失败：" + str(exc),
+        }
+
+
 def run_difference(req: DifferenceRequest) -> Dict[str, Any]:
     """组间差异、前提假设体检与效应量分析。"""
     df, source = _load_stats_dataframe(req.file_id)
@@ -919,6 +1097,8 @@ def run_difference(req: DifferenceRequest) -> Dict[str, Any]:
             "note": "",
         },
         "cld": {"available": False, "method": "Tukey HSD", "alpha": ALPHA, "groups": [], "pairwise": [], "note": ""},
+        "welch_anova": None,
+        "dunn_cld": None,
         "warnings": [],
         "error_detail": None,
     }
@@ -1068,6 +1248,8 @@ def run_difference(req: DifferenceRequest) -> Dict[str, Any]:
         else:
             result["anova"]["note"] = "所有观测值完全一致（总平方和为 0），无法计算 ANOVA。"
 
+        result["welch_anova"] = _run_welch_anova(group_values, homogeneous)
+
         if ss_total > 0:
             try:
                 with warnings.catch_warnings():
@@ -1177,12 +1359,22 @@ def run_difference(req: DifferenceRequest) -> Dict[str, Any]:
                 if value is None
             ]
             for index in unexecuted_indices:
+                reason = (
+                    "n<2"
+                    if (
+                        len(group_values[index]) < 2
+                        or len(control_values) < 2
+                    )
+                    else "检验失败"
+                )
                 notices.append(
                     "组 '"
                     + comparisons[index]["group"]
                     + "' 与对照组 '"
                     + control_name
-                    + "' 的检验未执行，p 值与校正 p 值已置空。"
+                    + "' 的检验未执行（原因："
+                    + reason
+                    + "），p 值与校正 p 值已置空。"
                 )
 
             for index, comparison in enumerate(comparisons):
@@ -1206,6 +1398,9 @@ def run_difference(req: DifferenceRequest) -> Dict[str, Any]:
             result["posthoc"]["note"] = posthoc_note
 
         result["cld"] = _run_tukey_cld(group_names, group_values, alpha=ALPHA)
+        result["dunn_cld"] = _run_dunn_cld(
+            group_names, group_values, alpha=ALPHA
+        )
     except HTTPException:
         raise
     except Exception as exc:
@@ -1416,6 +1611,8 @@ def run_pca(req: PcaRequest) -> Dict[str, Any]:
             name for name in metrics if float(work[name].std(ddof=0)) == 0
         ]
         varying = [name for name in metrics if name not in zero_variance]
+        result["metrics"] = varying
+        result["n_features"] = len(varying)
         if len(varying) < 2:
             result["error_detail"] = (
                 "有效变异指标不足 2 个（零方差指标：" + str(zero_variance) + "），无法进行 PCA。"
@@ -1426,7 +1623,7 @@ def run_pca(req: PcaRequest) -> Dict[str, Any]:
                 "以下指标方差为 0，对主成分无贡献：" + "、".join(zero_variance)
             )
 
-        features = work.to_numpy(dtype=float)
+        features = work[varying].to_numpy(dtype=float)
         scaled = StandardScaler().fit_transform(features)
         pca = PCA()
         score_values = pca.fit_transform(scaled)
@@ -1452,7 +1649,7 @@ def run_pca(req: PcaRequest) -> Dict[str, Any]:
             np.maximum(explained_variance, 0.0)
         )
         loadings: List[Dict[str, Any]] = []
-        for index, name in enumerate(metrics):
+        for index, name in enumerate(varying):
             loadings.append(
                 {
                     "variable": name,
