@@ -103,7 +103,11 @@ export function exportTableCsv(filename, columns, rows) {
 /** 文件名安全化（用于导出文件名） */
 export function safeFileName(name, fallback = 'stats') {
   const base = (name || fallback).replace(/\.[^/.]+$/, '')
-  return base.replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 60) || fallback
+  const safe = base
+    .replace(/[\\/:*?"<>|\s]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 60)
+  return safe || fallback
 }
 
 /** 触发 dataURL 图片下载（ECharts 高清 PNG 导出） */

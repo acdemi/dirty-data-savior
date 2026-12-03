@@ -1,12 +1,26 @@
-// Vue SFC 静态编译校验：node scripts/check-sfc.mjs <file.vue> [...]
-import { readFileSync } from 'node:fs'
+// Vue SFC 静态编译校验：node scripts/check-sfc.mjs [file.vue ...]
+// 未传文件时递归扫描 src/，避免依赖各 Shell 对 glob 的不同展开行为。
+import { readdirSync, readFileSync } from 'node:fs'
+import { dirname, extname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { parse, compileScript, compileTemplate, compileStyle } from '@vue/compiler-sfc'
 
-const files = process.argv.slice(2)
-if (files.length === 0) {
-  console.error('Usage: node scripts/check-sfc.mjs <file.vue> [...]')
-  process.exit(2)
+function collectVueFiles(dir, files = []) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = join(dir, entry.name)
+    if (entry.isDirectory()) {
+      collectVueFiles(fullPath, files)
+    } else if (extname(entry.name) === '.vue') {
+      files.push(fullPath)
+    }
+  }
+  return files
 }
+
+const scriptDir = dirname(fileURLToPath(import.meta.url))
+const files = process.argv.length > 2
+  ? process.argv.slice(2)
+  : collectVueFiles(resolve(scriptDir, '..', 'src')).sort()
 
 let failed = 0
 for (const file of files) {
