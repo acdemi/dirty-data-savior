@@ -949,3 +949,106 @@
 - 发现的算法/业务 Bug：无新增 P0/P1。
 - 遗留问题：原生扩展仍受文件 URL 权限限制；CDP 注入已完成同等实机验证。
 - 结论：`PASS`。
+
+## v0.7.0
+
+### 回执：U1 设计系统、科研底座与 ECharts 拆包（门禁 U-G1、U-G4、U-G5）
+
+- 分支：`ui/U1-design-system-and-charts`
+- 提交：`28d57d423d345225023cf5ad827400a7e8c135c0`
+- 变更文件：
+  - `frontend/src/style.css`
+  - `frontend/vite.config.js`
+  - `frontend/src/utils/chartTheme.js`
+  - `frontend/src/utils/echarts.js`
+  - `frontend/src/components/stats/StatsTable.vue`
+  - `frontend/src/components/stats/StatsChartCard.vue`
+  - `frontend/src/components/stats/StatsVerdictBanner.vue`
+  - `frontend/src/components/stats/shared/statsFormat.js`
+  - 对应 `statsFormat.spec.js`、`statsBase.spec.js`、`v1Precision.spec.js`
+- 验收命令与结果：
+  - `cd frontend; npm run verify` → 16 SFC、10 个测试文件、
+    49 个 Vitest 用例、production build 与 `check:build` 全部通过。
+  - 专项 Vitest → 3 个测试文件、15 个用例通过。
+  - `git diff e79f716..HEAD -- backend/` → 空。
+- U-G1：冷灰画布、深靛蓝主色、语义色、`tabular-nums`、细滚动条和
+  `.academic-table` 出版级三线表落地。
+- U-G4：`fmtInt`、`fmtCi` 已实现；`StatsTable` 支持
+  `int/num/p/ci`、首列冻结和横向滚动阴影；`StatsChartCard` 增加全屏模态、
+  ESC 关闭、resize 与 PNG 导出。
+- U-G5：ECharts 按需注册并拆包；业务主 chunk 从 1,460,049 B 降至
+  226,651 B，减少约 84.5%；ECharts vendor 666,324 B，最大 chunk
+  满足 ≤ 750 kB。
+- 发现的算法/业务 Bug：无。
+- 遗留问题：9 个业务面板实际替换整数/CI 格式由 U3 完成。
+- 未推送。
+
+### 回执：U4 报告阅读器与流式节流（门禁 U-G6）
+
+- 分支：`ui/U4-report-reader`
+- 提交：`58ff23eb02b96c3ed88f322cebdf6abf2a1a3cb1`
+- 变更文件：
+  - `frontend/src/components/ReportPanel.vue`
+  - `frontend/src/components/__tests__/ReportPanel.spec.js`
+  - `frontend/src/utils/markdownToc.js`
+  - `frontend/src/utils/__tests__/markdownToc.spec.js`
+  - `frontend/src/utils/renderMarkdown.js`
+  - `frontend/src/utils/__tests__/renderMarkdown.spec.js`
+- 验收命令与结果：
+  - `cd frontend; npm run verify` → 16 SFC、12 个测试文件、
+    55 个 Vitest 用例、production build 与 `check:build` 通过。
+  - 专项 Vitest → 3 个测试文件、15 个用例通过。
+  - `git diff dc4f3b2..HEAD -- backend/` → 空。
+- U-G6：报告区改为 220px 自动 TOC + `max-w-3xl` 论文阅读器，
+  操作条固定；空态展示数据来源；流式渲染 100ms 节流且结束立即 flush。
+- 安全：标题 id 只在 DOMPurify 消毒后注入，且格式限定 `h-*`；
+  原 8 类 XSS 载荷与新增 heading id 安全测试全部通过。
+- 发现的 P0/P1 问题：无。
+- 遗留问题：最终双视口肉眼验收由 U6 统一执行。
+- 未推送。
+
+### 回执：U2 单行 Topbar 与 Tab1 美化（门禁 U-G2、U-G6）
+
+- 分支：`ui/U2-shell-and-ingest`
+- 提交：`4a5c01202a9a741f5f5c3b72624ea97d6f2084a2`
+- 变更文件：
+  - `frontend/src/App.vue`
+  - `frontend/src/components/CleanPanel.vue`
+  - `frontend/src/components/__tests__/appShell.spec.js`
+  - `frontend/src/components/__tests__/CleanPanel.spec.js`
+- 验收命令与结果：
+  - `cd frontend; npm run verify` → 16 SFC、12 个测试文件、
+    51 个 Vitest 用例、production build 与 `check:build` 通过。
+  - 专项 Vitest → 3 个测试文件、12 个用例通过。
+  - `git diff dc4f3b2..HEAD -- backend/` → 空。
+- U-G2：Topbar 固定 `h-14`，品牌、步骤切换、文件/Sheet、行数及后端状态
+  同排；Tab2/Tab3 重复返回/下一步横条移除；Tab2 容器放宽至
+  `max-w-[1600px]`。
+- U-G6：Tab1 欢迎区、双示例卡片、单行 KPI、学术预览表、清洗前后 Diff
+  和可折叠日志完成；计数使用 `tabular-nums` 整数。
+- 包体：业务主 chunk 207,371 B，最大 ECharts vendor 666,324 B。
+- 发现的阻断问题：无。
+- 遗留问题：双视口视觉终验由 U6 统一执行。
+- 未推送。
+
+### 回执：U3 统计工作台与九面板统一升级（门禁 U-G2、U-G3、U-G4）
+
+- 分支：`ui/U3-stats-workbench`
+- 提交：`8591992`
+- 变更文件：`AnalysisPanel.vue`、9 个统计面板、
+  `shared/autoPreset.js` 与 `shared/__tests__/autoPreset.spec.js`。
+- 验收命令与结果：
+  - `cd frontend; npm run verify` → 16 SFC、11 个测试文件、
+    54 个 Vitest 用例、production build 与 `check:build` 通过。
+  - 专项 Vitest → 3 个测试文件、18 个用例通过。
+  - `git diff dc4f3b2..HEAD -- backend/` → 空。
+- U-G2：Tab2 改为 240px 可折叠左栏 + 右侧主画布，小屏为顶部方法菜单；
+  分组筛选收为紧凑条。
+- U-G3：3 组 9 方法、运行绿点、选型向导、9 面板统一结论横幅；
+  `autoPreset.js` 对 9 类分析提供默认变量/分组，不自动运行且不覆盖用户选择。
+- U-G4：T 检验 CI 使用 `fmtCi`；计数列整数格式；Q-Q 图例/轴名与直方图
+  双轴留白修复；分组芯片支持完整换行。
+- `datasetReset.spec.js` 与 `v1Precision.spec.js` 全部保持通过。
+- 发现的 P0/P1 问题：无。
+- 遗留问题：双视口视觉终验由 U6 执行。
+- 未推送。

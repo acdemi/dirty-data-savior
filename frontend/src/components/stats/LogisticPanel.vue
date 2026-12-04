@@ -241,7 +241,8 @@ import { computed, ref, watch } from 'vue'
 import { runLogisticAnalysis } from '../../api/client.js'
 import StatsTable from './StatsTable.vue'
 import StatsChartCard from './StatsChartCard.vue'
-import { fmtNum, fmtP, fmtPercent, pValueClass } from './shared/statsFormat.js'
+import { fmtCi, fmtNum, fmtP, fmtPercent, pValueClass } from './shared/statsFormat.js'
+import { firstEmptyValue, suggestPanelPreset } from './shared/autoPreset.js'
 
 const props = defineProps({
   fileId: { type: String, required: true },
@@ -295,7 +296,7 @@ const coefficientColumns = [
     key: 'odds_ratio',
     label: 'OR（95% CI）',
     format: (row) =>
-      `${fmtNum(row.odds_ratio, 3)} (${fmtNum(row.or_ci_low, 3)}–${fmtNum(row.or_ci_high, 3)})`,
+      `${fmtNum(row.odds_ratio, 3)} ${fmtCi(row.or_ci_low, row.or_ci_high, 3)}`,
   },
   { key: 'sig_label', label: '显著性', align: 'center', format: (row) => row.sig_label || '—' },
 ]
@@ -516,7 +517,10 @@ watch(
       return
     }
     selectedXs.value = selectedXs.value.filter((name) => featureCandidates.value.includes(name))
+    const preset = suggestPanelPreset('logistic', props.columnsInfo, props.groupCol, props.groups)
+    targetY.value = firstEmptyValue(targetY.value, preset.targetY)
+    selectedXs.value = firstEmptyValue(selectedXs.value, preset.features, true)
   },
-  { deep: true }
+  { deep: true, immediate: true }
 )
 </script>

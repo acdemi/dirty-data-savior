@@ -89,6 +89,7 @@ import { runCorrelationAnalysis } from '../../api/client.js'
 import StatsTable from './StatsTable.vue'
 import StatsChartCard from './StatsChartCard.vue'
 import { fmtNum, fmtP } from './shared/statsFormat.js'
+import { firstEmptyValue, suggestPanelPreset } from './shared/autoPreset.js'
 
 const props = defineProps({
   fileId: { type: String, required: true },
@@ -300,6 +301,13 @@ watch(
 
 watch(() => props.metricColumns, (cols) => {
   selectedMetrics.value = selectedMetrics.value.filter((item) => cols.includes(item))
+  if (!selectedMetrics.value.length) {
+    const preset = suggestPanelPreset(
+      'correlation',
+      props.columnsInfo || cols.map((name) => ({ name, suggested_role: 'numeric' })),
+    )
+    selectedMetrics.value = firstEmptyValue(selectedMetrics.value, preset.metrics, true)
+  }
 })
 
 defineExpose({})

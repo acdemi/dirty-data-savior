@@ -1,5 +1,10 @@
 import DOMPurify from 'dompurify'
 import { marked } from 'marked'
+import {
+  addSafeHeadingIds,
+  extractMarkdownToc,
+  flattenMarkdownToc,
+} from './markdownToc.js'
 
 marked.setOptions({
   gfm: true,
@@ -13,9 +18,11 @@ marked.setOptions({
 export function renderMarkdown(markdown) {
   if (!markdown) return ''
 
-  return DOMPurify.sanitize(marked.parse(markdown), {
+  const sanitized = DOMPurify.sanitize(marked.parse(markdown), {
     USE_PROFILES: { html: true },
     FORBID_TAGS: ['style', 'iframe', 'form', 'object', 'embed'],
     FORBID_ATTR: ['style'],
   })
+  const headings = flattenMarkdownToc(extractMarkdownToc(markdown))
+  return addSafeHeadingIds(sanitized, headings)
 }

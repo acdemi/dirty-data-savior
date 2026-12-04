@@ -1,36 +1,36 @@
 <template>
-  <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-    <div class="px-5 pt-4 pb-3 flex flex-wrap items-start justify-between gap-3">
+  <section class="stat-card overflow-hidden">
+    <div class="flex flex-wrap items-start justify-between gap-3 px-5 pb-3 pt-4">
       <div class="min-w-0">
         <div class="flex flex-wrap items-center gap-2">
-          <h4 class="text-sm font-bold text-slate-900">{{ title }}</h4>
+          <h4 class="text-sm font-bold tracking-tight text-slate-900">{{ title }}</h4>
           <span
             v-if="badge"
-            class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200"
+            class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-600 tabular-nums"
           >
             {{ badge }}
           </span>
         </div>
-        <p v-if="subtitle" class="mt-1 text-xs text-slate-500 leading-relaxed">{{ subtitle }}</p>
+        <p v-if="subtitle" class="mt-1 text-xs leading-relaxed text-slate-500">{{ subtitle }}</p>
       </div>
-      <div v-if="rows.length" class="flex flex-wrap items-center gap-1.5 shrink-0">
+      <div v-if="rows.length" class="flex shrink-0 items-center rounded-lg border border-slate-200 bg-slate-50/80 p-0.5">
         <button
           type="button"
-          class="inline-flex items-center px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px] font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+          class="inline-flex cursor-pointer items-center rounded-md px-2 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-white hover:text-indigo-700"
           @click="copyTable('tsv')"
         >
           {{ copiedType === 'tsv' ? '已复制 TSV' : '复制 TSV' }}
         </button>
         <button
           type="button"
-          class="inline-flex items-center px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px] font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+          class="inline-flex cursor-pointer items-center rounded-md px-2 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-white hover:text-indigo-700"
           @click="copyTable('markdown')"
         >
           {{ copiedType === 'markdown' ? '已复制 Markdown' : '复制 Markdown' }}
         </button>
         <button
           type="button"
-          class="inline-flex items-center px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px] font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+          class="inline-flex cursor-pointer items-center rounded-md px-2 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-white hover:text-indigo-700"
           @click="handleExport"
         >
           导出 CSV
@@ -41,30 +41,43 @@
     <div v-if="!rows.length" class="px-5 py-8 text-center text-xs text-slate-400">
       {{ emptyText }}
     </div>
-    <div v-else class="overflow-x-auto px-5 pb-4">
-      <table class="stats-three-line">
-        <thead>
-          <tr>
-            <th
-              v-for="col in columns"
-              :key="col.key"
-              :class="alignClass(col)"
-              :style="col.width ? { width: col.width } : undefined"
-            >
-              {{ col.label }}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="(row, rowIndex) in rows" :key="rowIndex">
-            <td v-for="col in columns" :key="col.key" :class="alignClass(col)">
-              <slot name="cell" :row="row" :col="col" :value="cellText(row, col)" :row-index="rowIndex">
-                {{ cellText(row, col) }}
-              </slot>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+    <div v-else class="px-5 pb-4">
+      <div
+        class="table-scroll-shell rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
+        tabindex="0"
+        :aria-label="`${title}，可横向滚动查看完整表格`"
+      >
+        <table class="academic-table">
+          <thead>
+            <tr>
+              <th
+                v-for="(col, colIndex) in columns"
+                :key="col.key"
+                :class="[alignClass(col), { 'academic-sticky': colIndex === 0 }]"
+                :style="col.width ? { width: col.width } : undefined"
+              >
+                {{ col.label }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(row, rowIndex) in rows" :key="rowIndex">
+              <td
+                v-for="(col, colIndex) in columns"
+                :key="col.key"
+                :class="[alignClass(col), { 'academic-sticky': colIndex === 0 }]"
+              >
+                <slot name="cell" :row="row" :col="col" :value="cellText(row, col)" :row-index="rowIndex">
+                  {{ cellText(row, col) }}
+                </slot>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p v-if="columns.length > 7" class="mt-2 text-right text-[10px] text-slate-400">
+        横向滚动可查看完整列
+      </p>
     </div>
   </section>
 </template>
@@ -75,7 +88,10 @@ import {
   buildMarkdownTable,
   buildTableTsv,
   exportTableCsv,
+  fmtCi,
+  fmtInt,
   fmtNum,
+  fmtP,
   safeFileName,
 } from './shared/statsFormat.js'
 
@@ -102,14 +118,26 @@ function alignClass(col) {
   return 'text-right'
 }
 
+function ciValue(row, col) {
+  const pair = col.key ? row[col.key] : null
+  if (Array.isArray(pair) && pair.length >= 2) return fmtCi(pair[0], pair[1], col.digits ?? 4)
+  const lowKey = col.lowKey || (col.key ? `${col.key}_low` : 'ci_low')
+  const highKey = col.highKey || (col.key ? `${col.key}_high` : 'ci_high')
+  return fmtCi(row[lowKey], row[highKey], col.digits ?? 4)
+}
+
 function cellText(row, col) {
   if (typeof col.format === 'function') {
     const formatted = col.format(row)
     return formatted === null || formatted === undefined || formatted === '' ? '—' : String(formatted)
   }
+  if (col.format === 'ci') return ciValue(row, col)
   const value = col.key ? row[col.key] : ''
   if (value === null || value === undefined || value === '') return '—'
-  if (typeof value === 'number') return fmtNum(value, 4)
+  if (col.format === 'int') return fmtInt(value)
+  if (col.format === 'num') return fmtNum(value, col.digits ?? 4)
+  if (col.format === 'p') return fmtP(value)
+  if (typeof value === 'number') return fmtNum(value, col.digits ?? 4)
   return String(value)
 }
 
@@ -145,39 +173,3 @@ async function copyTable(type) {
   }, 1800)
 }
 </script>
-
-<style scoped>
-/* 学术三线表：顶部粗黑线 + 表头细线 + 底部粗黑线 */
-.stats-three-line {
-  width: 100%;
-  border-collapse: collapse;
-  border-top: 2px solid #0f172a;
-  border-bottom: 2px solid #0f172a;
-  font-size: 0.8125rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.stats-three-line thead th {
-  padding: 0.55rem 0.75rem;
-  font-weight: 700;
-  color: #0f172a;
-  white-space: nowrap;
-  border-bottom: 1px solid #0f172a;
-  background: #ffffff;
-}
-
-.stats-three-line tbody td {
-  padding: 0.5rem 0.75rem;
-  color: #1e293b;
-  border-bottom: 1px solid #f1f5f9;
-  white-space: nowrap;
-}
-
-.stats-three-line tbody tr:last-child td {
-  border-bottom: none;
-}
-
-.stats-three-line tbody tr:hover td {
-  background: #f8fafc;
-}
-</style>
